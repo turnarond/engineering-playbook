@@ -1,0 +1,47 @@
+# 架构守卫规则 —— 抗架构腐朽设计（2026-10-15）
+# 所有路径相对仓库根目录；ring 名与 src/service/web-server/README.md 分层对齐。
+
+cpp:
+  root: src/service/web-server
+  # ring 名 -> 目录前缀（相对 cpp.root）。外层 ring 含多个目录，匹配按"最长前缀命中"判环。
+  rings:
+    port:    [application/port]
+    usecase: [application/usecase]
+    infra:   [infrastructure]
+    outer:   [presentation, module, service, comms, common, dto, db]
+  # 硬 FAIL 的禁止边 [from_ring, to_ring]（方向红线）。
+  # 初版仅纳入「当前仓库已合规」的边 —— 2026-10-15 初始扫描: usecase->infra 与 port->* 均为 0 违规。
+  forbidden_edges:
+    - [usecase, infra]    # UseCase 不得直接依赖 Adapter 实现（须经 application/port 接口）
+    - [port, usecase]     # Port 接口不得反向依赖 UseCase
+    - [port, infra]       # Port 接口不得依赖 Adapter
+    - [port, outer]       # Port 接口不得依赖外层
+  # 仅报告不阻断的边: 遗留 UseCase 直接依赖 dto/service/common（22 处, 见 issue）。
+  # 待规则13 重构收口后, 再上调进 forbidden_edges。避免门禁一上线即误红（对齐前端检查器「遗留层放行」口径）。
+  warn_edges:
+    - [usecase, outer]    # UseCase 不得依赖外层（仅经 port 接口）
+  # 豁免目录（相对 cpp.root，不参与 ring 判定与扫描）
+  exempt_dirs: [build, test, thirdparty]
+
+python:
+  root: scripts/aiopslib
+  # aiopslib 内部扁平一层；本层只查跨模块循环依赖（无禁止边）
+  rings:
+    lib: [.]
+  forbidden_edges: []
+  exempt_modules: []
+
+# 坏味道阈值（Stage 0.22 调用 lizard + jscpd 时读取）
+thresholds:
+  cyclomatic_warn: 10
+  cyclomatic_fail: 15
+  func_lines_warn: 60
+  func_lines_fail: 100
+  file_lines_warn: 400
+  file_lines_fail: 600
+  dup_lines_warn: 30
+  dup_sim_warn: 70
+  dup_lines_fail: 50
+  dup_sim_fail: 80
+# 坏味道豁免目录（相对仓库根，避免误伤生成/同步代码）
+exempt_smell_dirs: [comm_helper, thirdparty, build]
