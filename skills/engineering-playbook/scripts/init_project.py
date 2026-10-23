@@ -97,6 +97,15 @@ def maybe_hooks(root, enabled):
         return
     hook_dir = None
     try:
+        top = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, timeout=10)
+        if top.returncode == 0 and top.stdout.strip():
+            if Path(top.stdout.strip()).resolve() != root.resolve():
+                print("WARN: --with-hooks skipped (project root is a subdirectory "
+                      "of a git repo; install the hook at the repo root)",
+                      file=sys.stderr)
+                return
         probe = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--git-path", "hooks"],
             capture_output=True, text=True, timeout=10)

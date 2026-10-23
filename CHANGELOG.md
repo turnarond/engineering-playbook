@@ -9,7 +9,7 @@
 
 ## Skill 0.1.3 (2026-10-23)
 - 新增 `freeze_baseline.py` / `check_baseline_order.py`：首次源码/测试编辑前冻结 change card 或设计文档（md5 + 时间 + 捕获时刻），评审时校验“基线早于首个实现文件”；设计/卡被后续重写不再丢失设计先行证据。
-- `init` 复制两个脚本；change card 模板、review 清单、cpp/web profiles、SKILL 闸门同步；自测新增基线正反例与变异自证（47 项 checker；init 18 项）。
+- `init` 复制两个脚本；change card 模板、review 清单、cpp/web profiles、SKILL 闸门同步；自测新增基线正反例与变异自证（47 项 checker；init 20 项）。
 - 评审修复（2026-10-23）：模板未填写/选项列表拒绝；拒绝 verdict（返工/不通过）不得过发布门；release 必须 `--marker` 或 `--md5`；`init` 不覆盖既有脚本/pre-commit（改用 sidecar）；baseline 只认实现文件扩展名且排除 baseline 自身。
 
 ## Skill 0.1.2 (2026-10-23)

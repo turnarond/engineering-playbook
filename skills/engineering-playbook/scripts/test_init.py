@@ -91,6 +91,21 @@ def main():
         else:
             print("  SKIP: git worktree unavailable")
 
+        subrepo = d / "subrepo"
+        subrepo.mkdir()
+        subprocess.run(["git", "init"], cwd=subrepo, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "t@example.test"], cwd=subrepo)
+        subprocess.run(["git", "config", "user.name", "test"], cwd=subrepo)
+        (subrepo / "README.md").write_text("subrepo\n", encoding="utf-8")
+        subprocess.run(["git", "add", "README.md"], cwd=subrepo, capture_output=True)
+        subprocess.run(["git", "commit", "-m", "init"], cwd=subrepo, capture_output=True)
+        sub = subrepo / "proj"
+        sub.mkdir()
+        r = run(["--adopt", "--dir", str(sub), "--json", "--with-hooks"])
+        failed += check(r.returncode == 0, "subdirectory adopt with hooks succeeds")
+        failed += check(not (subrepo / ".git" / "hooks" / "pre-commit").exists(),
+                        "subdirectory adopt does not install parent repo hook")
+
         r = run(["--upgrade", "--dir", str(newp), "--json"])
         failed += check(r.returncode == 0, "upgrade succeeds")
 
