@@ -7,6 +7,9 @@
 - **次版本**：新增规则/机制/守卫（向后兼容）
 - **修订**：措辞/示例/参数阈值修正
 
+## v1.2.1 (2026-10-23)
+- R7 增补轻量迭代 TDD：调试/修 bug 只跑相关测试；提交前询问用户是否运行全量并记录决定与结果；全量留给提交/发布节点。
+
 ## v1.2.0 (2026-10-23)
 - 可移植模板与十九项规则增补 AI 工程技能：`.engineering-playbook.json` marker、`init --adopt/--upgrade`、change card、冻结基线（`freeze_baseline.py`/`check_baseline_order.py`）、发布门（marker/absent-marker/md5 + card/review）、独立 AI 第二签与回填。
 - `03-可移植模板/ENGINEERING-PLAYBOOK.md` 升至 v1.2.0，新增机制 D；`01-工程规则/工程开发规范-十九项工程规则.md` 升至 V2.4；目录沿用 00–07 中文序号。

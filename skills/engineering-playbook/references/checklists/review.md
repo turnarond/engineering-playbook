@@ -23,6 +23,7 @@ Test teeth (check before accepting a green run):
 - Match whole log lines (or an exact sequence) where order/duplication matters; substring-only checks miss split, reordered, or duplicated output.
 - Mutation check: break the behavior once (return non-zero, remove the route, reorder the steps) and confirm the test goes red. A test that stays green proves nothing.
 - Prefer a permanent test over a one-off harness; record the command and result.
+- Bugfix iterations may run only the target tests; before commit ask the user whether to run the full suite, and record the decision and result. "Only related tests" is not a substitute for regression.
 - If the card claims `tdd:浅/中/深/免`, the evidence must show a RED observation (the failing command/output) before GREEN; a post-hoc green suite is not TDD evidence. `tdd:深` with no saved RED is an overclaim.
 
 Second signature (version-branch merge):
