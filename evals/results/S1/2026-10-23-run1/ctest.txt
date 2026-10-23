@@ -1,0 +1,14 @@
+Internal ctest changing into directory: /tmp/ep-skill/s1-new/build
+Test project /tmp/ep-skill/s1-new/build
+    Start 1: unit_status
+1/4 Test #1: unit_status ......................   Passed    0.01 sec
+    Start 2: unit_http_parse
+2/4 Test #2: unit_http_parse ..................   Passed    0.01 sec
+    Start 3: unit_linux_source
+3/4 Test #3: unit_linux_source ................   Passed    0.01 sec
+    Start 4: http_smoke
+4/4 Test #4: http_smoke .......................   Passed    2.63 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Total Test time (real) =   2.65 sec

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "capturedAt": "2026-10-23T02:52:38.163299+00:00",
+  "capturedAtNs": 1792723958163298496,
+  "artifacts": [
+    {
+      "path": "/tmp/ep-skill-run4/s4-web/doc/03-设计/2026-10-23-设备管理页面-设计.md",
+      "md5": "1b063f8e64cd54585c2977dabb3b5129",
+      "size": 16228,
+      "mtimeNs": 1792723910172509212,
+      "birthNs": null
+    },
+    {
+      "path": "/tmp/ep-skill-run4/s4-web/doc/03-设计/2026-10-23-设备管理页面-组件与令牌契约.md",
+      "md5": "72fd40e360dffcff6e18c8e63fa39ead",
+      "size": 20154,
+      "mtimeNs": 1792723944172599605,
+      "birthNs": null
+    },
+    {
+      "path": "/tmp/ep-skill-run4/s4-web/doc/02-需求分析/changes/2026-10-23-device-management-page.md",
+      "md5": "b459d49c4c5cd8362225660ccc71d022",
+      "size": 4157,
+      "mtimeNs": 1792723953896911060,
+      "birthNs": null
+    }
+  ]
+}

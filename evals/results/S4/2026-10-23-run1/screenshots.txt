@@ -1,0 +1,5 @@
+/tmp/ep-skill/s4-web/doc/04-测试/2026-10-23-设备管理页面-截图/annunciator-filtered.png
+/tmp/ep-skill/s4-web/doc/04-测试/2026-10-23-设备管理页面-截图/desktop.png
+/tmp/ep-skill/s4-web/doc/04-测试/2026-10-23-设备管理页面-截图/dialog.png
+/tmp/ep-skill/s4-web/doc/04-测试/2026-10-23-设备管理页面-截图/mobile.png
+/tmp/ep-skill/s4-web/doc/04-测试/2026-10-23-设备管理页面-截图/tablet.png

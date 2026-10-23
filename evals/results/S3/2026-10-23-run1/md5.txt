@@ -1,0 +1,2 @@
+f67d0ba51fbc505abc1f31c57dc5dd96  bin/service
+f67d0ba51fbc505abc1f31c57dc5dd96  dist/service

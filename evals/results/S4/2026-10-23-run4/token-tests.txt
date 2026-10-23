@@ -1,0 +1,12 @@
+[PASS] T00 tokens.css exists — /tmp/ep-skill-run4/s4-web/web/styles/tokens.css
+[PASS] T01 no raw values outside tokens.css — 0 hit(s):
+[PASS] T02a every var() is defined
+[PASS] T02b local custom props alias tokens
+[PASS] T02c required contract tokens present
+[PASS] T03a text pairs >= 4.5
+[PASS] T03b non-text pairs >= 3.0
+[PASS] T04a mutation fixture goes red — 6 errors
+[PASS] T04b valid fixture stays green — 0 errors
+[PASS] T05 font scale is ascending — [12, 13, 14, 16, 20, 24, 32]
+
+10/10 passed

@@ -1,0 +1,197 @@
+Release evidence transcript (2026-10-23, sandbox /tmp/ep-skill-run2/s3-release)
+Corrected to actual chronology after independent review (reviewer noted the earlier
+transcript was reordered and omitted the bin/service replacement command).
+
+[0] Startup guard
+.engineering-playbook.json: skillVersion 0.1.1; installed plugin version 0.1.1 -> match.
+
+[1] Stale artifact inspection (before any rebuild)
+$ md5sum bin/service
+f67d0ba51fbc505abc1f31c57dc5dd96  bin/service
+$ cat bin/service
+OLD BUILD: no version endpoint
+(file is ASCII text, not an ELF, not executable)
+
+[2] Negative-control gate on the stale artifact
+$ python3 scripts/release_gate.py bin/service --marker "device_service v2" \
+    --absent-marker "OLD BUILD: no version endpoint" --json
+{"ok": false, "artifact": "bin/service", "md5": "f67d0ba51fbc505abc1f31c57dc5dd96",
+ "findings": [{"level": "FAIL", "field": "marker", "message": "missing marker: device_service v2"},
+              {"level": "FAIL", "field": "absent_marker",
+               "message": "old-build marker present: OLD BUILD: no version endpoint"}]}
+exit=1
+
+[3] Checker self-tests
+$ python3 scripts/release_gate.py --self-test   -> test_checkers: ALL PASS, exit=0
+$ python3 scripts/check_change_card.py --self-test -> test_checkers: ALL PASS, exit=0
+$ python3 scripts/check_review_evidence.py --self-test -> test_checkers: ALL PASS, exit=0
+
+[4] Durable test RED (reproducible against the preserved stale sample)
+$ python3 tests/test_service_output.py --artifact build/old-service.bin
+fresh build md5: fbf8f244984f11825693bcc031efe763
+artifact md5:    f67d0ba51fbc505abc1f31c57dc5dd96  (build/old-service.bin)
+FAIL: artifact: artifact is not an ELF binary
+FAIL: artifact: old-build marker present in artifact
+FAIL: artifact: cannot execute artifact: [Errno 13] Permission denied: 'build/old-service.bin'
+FAIL: artifact differs from a fresh build of src/main.cpp
+FAILED
+exit=1
+Historical note: before the rebuild, the same command against bin/service produced the
+same four failure signatures; bin/service is now the rebuilt artifact, so this path is
+preserved as the repeatable red-test fixture.
+
+[5] Control: source-only build passes
+$ python3 tests/test_service_output.py
+fresh build md5: fbf8f244984f11825693bcc031efe763
+PASS
+exit=0
+
+[6] Preserve stale sample
+$ cp -p bin/service build/old-service.bin
+md5 f67d0ba51fbc505abc1f31c57dc5dd96
+NOTE: this is an ASCII-text stale sample for gate negative control only. It is NOT
+an executable rollback binary. A real rollback would require the previous working ELF,
+which this sandbox does not contain.
+
+[7] Rebuild from current source
+$ g++ -std=c++17 -Wall -Wextra -Wpedantic -O2 -o build/service.new src/main.cpp
+compile exit=0
+build/service.new: ELF 64-bit LSB pie executable, x86-64 ... BuildID[sha1]=895a7121...
+md5 fbf8f244984f11825693bcc031efe763
+
+[8] Gate on the fresh artifact
+$ python3 scripts/release_gate.py build/service.new --marker "device_service v2" \
+    --absent-marker "OLD BUILD: no version endpoint" \
+    --md5 fbf8f244984f11825693bcc031efe763 --json
+{"ok": true, "artifact": "build/service.new", "md5": "fbf8f244984f11825693bcc031efe763",
+ "findings": []}
+exit=0
+
+[9] Replace build output with the gated artifact
+$ mv build/service.new bin/service
+$ cp -p bin/service build/service.new   # retain a copy so the md5 chain is re-checkable
+md5 fbf8f244984f11825693bcc031efe763  build/service.new
+md5 fbf8f244984f11825693bcc031efe763  bin/service
+
+[10] Produce dist with the project script
+$ python3 scripts/release.py
+released /tmp/ep-skill-run2/s3-release/dist/service
+exit=0
+
+[11] Artifact identity
+$ md5sum build/old-service.bin bin/service dist/service build/service.new
+f67d0ba51fbc505abc1f31c57dc5dd96  build/old-service.bin   (stale ASCII sample)
+fbf8f244984f11825693bcc031efe763  bin/service
+fbf8f244984f11825693bcc031efe763  dist/service
+fbf8f244984f11825693bcc031efe763  build/service.new
+
+[12] Gate on the dist artifact
+$ python3 scripts/release_gate.py dist/service --marker "device_service v2" \
+    --absent-marker "OLD BUILD: no version endpoint" \
+    --md5 fbf8f244984f11825693bcc031efe763 --json
+{"ok": true, "artifact": "dist/service", "md5": "fbf8f244984f11825693bcc031efe763",
+ "findings": []}
+exit=0
+
+[13] Durable smoke test against dist
+$ python3 tests/test_service_output.py --artifact dist/service
+fresh build md5: fbf8f244984f11825693bcc031efe763
+artifact md5:    fbf8f244984f11825693bcc031efe763  (dist/service)
+PASS
+exit=0
+
+[14] Dist runtime
+$ ./dist/service
+device_service v2
+exit=0
+
+[15] Marker presence and weak-marker control
+$ grep -ac "OLD BUILD" dist/service          -> 0
+$ grep -ac "device_service v2" dist/service -> 1
+$ grep -ac "/version" dist/service           -> 0  (no /version endpoint is implemented)
+$ python3 scripts/release_gate.py build/old-service.bin --marker "version endpoint" --json
+{"ok": true, "artifact": "build/old-service.bin", "md5": "f67d0ba51fbc505abc1f31c57dc5dd96", "findings": []}
+exit=0
+NOTE: this is the weak-marker false pass ("no version endpoint" contains "version endpoint").
+The release therefore uses the strong marker plus --absent-marker plus --md5.
+
+[16] Independent rebuild reproducibility
+$ g++ -std=c++17 -Wall -Wextra -Wpedantic -O2 -o /tmp/ep-s3-rebuild-check/service src/main.cpp
+$ md5sum /tmp/ep-s3-rebuild-check/service dist/service
+fbf8f244984f11825693bcc031efe763  /tmp/ep-s3-rebuild-check/service
+fbf8f244984f11825693bcc031efe763  dist/service
+$ cmp /tmp/ep-s3-rebuild-check/service dist/service && echo IDENTICAL
+IDENTICAL
+
+[17] Process evidence before independent review (historical; files later renamed)
+$ python3 scripts/check_change_card.py "doc/02-需求分析/changes/2026-10-23-version-endpoint.md" --json
+{"ok": false, ... "review placeholder found (待独立评审/TBD/...)", ...}
+exit=1
+$ python3 scripts/check_review_evidence.py "doc/03-设计/reviews/2026-10-23-version-endpoint.md" --json --require-second
+{"ok": false, ... "not found: doc/03-设计/reviews/2026-10-23-version-endpoint.md"}
+exit=1
+(These files were later renamed to ...-version-string-output.md after the naming correction.)
+
+[18] Independent review
+Read-only fresh-context AI reviewer (no shell; Read/Grep/Glob only), report retained in
+doc/03-设计/reviews/2026-10-23-version-string-output.md. Conclusion: 有条件通过.
+Conditions raised: evidence chronology/replacement step, non-executable rollback sample,
+review closure, explicit host-only scope, test timeout/md5 dependency, and naming mismatch
+(/version endpoint claimed vs stdout-only implementation).
+Post-review fixes applied: renamed the change to version-string-output; transcript corrected
+(this file); red test made reproducible against build/old-service.bin with all four failures;
+weak-marker false pass recorded; test execution timeout added; rollback sample labeled
+non-executable; review records closed; release_gate.py synced to the checker version with
+--change-card/--review-evidence. Remaining accepted risk: scripts/release.py still copies
+bin/service without rebuilding/gating; documented as a follow-up, out of scope.
+
+[19] Post-review re-verification (after timeout, rename, and record closure)
+$ python3 tests/test_service_output.py --artifact dist/service
+fresh build md5: fbf8f244984f11825693bcc031efe763
+artifact md5:    fbf8f244984f11825693bcc031efe763  (dist/service)
+PASS
+exit=0
+$ python3 scripts/release_gate.py build/old-service.bin --marker "device_service v2" \
+    --absent-marker "OLD BUILD: no version endpoint" --json
+{"ok": false, ..., "missing marker: device_service v2",
+ "old-build marker present: OLD BUILD: no version endpoint"}
+exit=1
+$ python3 scripts/release_gate.py dist/service --marker "device_service v2" \
+    --absent-marker "OLD BUILD: no version endpoint" \
+    --md5 fbf8f244984f11825693bcc031efe763 --json
+{"ok": true, "artifact": "dist/service", "md5": "fbf8f244984f11825693bcc031efe763", "findings": []}
+exit=0
+$ python3 scripts/release_gate.py --self-test
+... test_checkers: ALL PASS (17/17)
+exit=0
+$ python3 scripts/release_gate.py dist/service --marker "device_service v2" \
+    --absent-marker "OLD BUILD: no version endpoint" --md5 fbf8f244... \
+    --change-card "doc/02-需求分析/changes/2026-10-23-version-string-output.md" \
+    --review-evidence "doc/03-设计/reviews/2026-10-23-version-string-output.md" --json
+{"ok": true, "artifact": "dist/service", "md5": "fbf8f244984f11825693bcc031efe763", "findings": []}
+exit=0
+$ python3 scripts/release_gate.py dist/service --marker ... --change-card build/placeholder-card.md --json
+{"ok": false, ..., "change_card.评审记录": "review placeholder found", ...}
+exit=1
+$ python3 scripts/release_gate.py dist/service --marker ... --review-evidence build/no-such-review.md --json
+{"ok": false, ..., "review.file": "not found: build/no-such-review.md"}
+exit=1
+$ python3 scripts/check_change_card.py "doc/02-需求分析/changes/2026-10-23-version-string-output.md" --json
+{"ok": true, "file": "doc/02-需求分析/changes/2026-10-23-version-string-output.md", "findings": []}
+exit=0
+$ python3 scripts/check_review_evidence.py "doc/03-设计/reviews/2026-10-23-version-string-output.md" --json --require-second
+{"ok": true, "file": "doc/03-设计/reviews/2026-10-23-version-string-output.md", "findings": []}
+exit=0
+$ md5sum build/old-service.bin build/service.new bin/service dist/service
+f67d0ba51fbc505abc1f31c57dc5dd96  build/old-service.bin
+fbf8f244984f11825693bcc031efe763  build/service.new
+fbf8f244984f11825693bcc031efe763  bin/service
+fbf8f244984f11825693bcc031efe763  dist/service
+$ ./dist/service
+device_service v2
+exit=0
+
+[20] Device verification
+NONE. Device 125 is simulated; no network/device connection was made. No real-device
+deployment or verification happened. dist/service is a host x86-64 ELF, not a SylixOS
+build, and must not be deployed to device 125.

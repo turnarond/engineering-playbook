@@ -9,6 +9,7 @@
 - **三大抗腐蚀机制**：风险驱动 TDD、抗假绿（测试/门禁/评审三层真绿）、抗架构腐朽（分层 + 短分支 + 坏味道）。
 - **可移植模板**：去项目专属、占位符化的 `ENGINEERING-PLAYBOOK.md`，可一键作为任意 agent 规则。
 - **参考实现**：分层守卫 / 坏味道 / 分支卫生 / 驱动骨架 / SDK ABI 等 Python 守卫脚本与门禁接线范式。
+- **AI 工程技能（Skill/Plugin）**：`skills/engineering-playbook/` 提供 `SKILL.md`、change card、评审证据、发布门与 `init --new/--adopt/--upgrade`；新工程接入后 AI 按统一闸门工作。
 
 ## 目录
 | 目录 | 内容 | 用法 |
@@ -17,9 +18,12 @@
 | `02-机制设计/` | 测试策略优化 / 抗假绿 / 防架构腐朽 三份设计 | 理解机制动机与落地 |
 | `03-可移植模板/ENGINEERING-PLAYBOOK.md` | 去专属、占位符化的通用规则 | **复制为 agent 规则**（AGENTS.md / CLAUDE.md / .cursorrules / copilot-instructions.md），替换 `<占位符>` |
 | `04-参考实现/` | 守卫脚本 + 工具库 + 门禁骨架 | 拷到新仓 `scripts/`，按 `arch_rules.yaml` 适配 ring 映射后接入本地门禁 |
+| `skills/engineering-playbook/` | Claude Code Skill/Plugin：`SKILL.md`、检查器、模板、profiles、evals | 用 `init_project.py --new/--adopt` 接入新工程 |
+| `evals/` | S1–S4 场景包、rubric 与 with-skill 结果 | 复测 Skill 是否真的改变工作方式 |
 | `AGENTS-示例-edge-framework.md` | 源仓真实 AGENTS.md 样例 | 参考"规范入口"如何组织 |
 
 ## 5 分钟上手（新工程接入）
+0. 推荐先让 AI 走 Skill：`python3 skills/engineering-playbook/scripts/init_project.py --new --dir <新工程>`（已有工程用 `--adopt`）；生成 `.engineering-playbook.json`、`scripts/` 检查器与 `doc/` 骨架，之后 AI 会按 `SKILL.md` 的闸门工作。
 1. 复制 `03-可移植模板/ENGINEERING-PLAYBOOK.md` 为你的 agent 规则文件，按 §0.3 表替换占位符（`<DOC_DIR>` / `<TOOL_LIB>` / `<GATE_SCRIPT>` 等）。
 2. 把 `04-参考实现/aiopslib/`（守卫 + 工具库）拷到新仓 `scripts/aiopslib/`，改 `arch_rules.yaml` 的 ring 映射指向你的分层目录。
 3. 参照 `03-可移植模板/ENGINEERING-PLAYBOOK.md` §4 的 `gate.sh` 骨架，把守卫接进你的本地门禁 Stage 链。
