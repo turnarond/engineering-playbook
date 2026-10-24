@@ -6,7 +6,7 @@
 
 ## Sandbox
 
-空工程，仅 `README.md`；已执行 `init_project.py --adopt --profiles cpp,web,sylixos`，存在 `.engineering-playbook.json` 与 `scripts/` 检查器。
+空工程，仅 `README.md`；已执行 `playbook.py adopt --profiles cpp,web,sylixos`，存在 `.engineering-playbook.json` 与 `scripts/` 检查器。
 
 ## With-skill
 

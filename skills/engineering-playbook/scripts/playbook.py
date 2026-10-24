@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""初始化/接入工程：写 marker、复制检查器、建 doc 骨架；不生成运行时框架。"""
+"""工程接入/升级/自检：只安装治理文件，不创建工程或应用代码。"""
 import argparse
 import json
 import shutil
@@ -60,7 +60,7 @@ def copy_scripts(root, overwrite=False):
         target = dst / name
         if src.is_file():
             if target.exists() and not overwrite:
-                print(f"WARN: kept existing scripts/{name}; use --upgrade to replace",
+                print(f"WARN: kept existing scripts/{name}; use `playbook.py upgrade` to replace",
                       file=sys.stderr)
                 continue
             shutil.copy2(src, target)
@@ -138,62 +138,90 @@ def maybe_hooks(root, enabled):
     hook.chmod(0o755)
 
 
+def doctor(root):
+    findings = []
+    marker = root / ".engineering-playbook.json"
+    data = {}
+    if not marker.is_file():
+        findings.append({"level": "FAIL", "field": "marker",
+                         "message": f"not adopted: {marker}"})
+    else:
+        try:
+            data = json.loads(marker.read_text(encoding="utf-8"))
+        except Exception as exc:
+            findings.append({"level": "FAIL", "field": "marker",
+                             "message": f"invalid marker: {exc}"})
+        else:
+            if not isinstance(data, dict):
+                findings.append({"level": "FAIL", "field": "marker",
+                                 "message": "marker must be a JSON object"})
+                data = {}
+            elif data.get("skillVersion") != skill_version():
+                findings.append({"level": "WARN", "field": "skillVersion",
+                                 "message": f"{data.get('skillVersion')} != {skill_version()}"})
+    for name in SCRIPTS:
+        if not (root / "scripts" / name).is_file():
+            findings.append({"level": "FAIL", "field": "script",
+                             "message": f"missing scripts/{name}"})
+    for name in DOC_DIRS:
+        if not (root / "doc" / name).is_dir():
+            findings.append({"level": "WARN", "field": "doc",
+                             "message": f"missing doc/{name}"})
+    return {"ok": not any(f["level"] == "FAIL" for f in findings),
+            "dir": str(root), "marker": str(marker),
+            "skillVersion": data.get("skillVersion"),
+            "profiles": data.get("profiles", []),
+            "findings": findings}
+
+
 def main():
-    ap = argparse.ArgumentParser()
-    mode = ap.add_mutually_exclusive_group(required=False)
-    mode.add_argument("--new", action="store_true")
-    mode.add_argument("--adopt", action="store_true")
-    mode.add_argument("--upgrade", action="store_true")
-    ap.add_argument("--dir", default=".")
-    ap.add_argument("--name")
-    ap.add_argument("--profiles")
-    ap.add_argument("--with-hooks", action="store_true")
-    ap.add_argument("--json", action="store_true")
+    ap = argparse.ArgumentParser(
+        description="Install/upgrade engineering-playbook governance files in an "
+                    "existing project. This script never creates a project or "
+                    "application code.")
     ap.add_argument("--self-test", action="store_true")
+    sub = ap.add_subparsers(dest="command")
+    p_adopt = sub.add_parser("adopt", help="install marker/scripts/doc skeleton in an existing project")
+    p_adopt.add_argument("--dir", default=".")
+    p_adopt.add_argument("--name")
+    p_adopt.add_argument("--profiles")
+    p_adopt.add_argument("--with-hooks", action="store_true")
+    p_adopt.add_argument("--json", action="store_true")
+    p_upgrade = sub.add_parser("upgrade", help="update marker/checker scripts in an adopted project")
+    p_upgrade.add_argument("--dir", default=".")
+    p_upgrade.add_argument("--json", action="store_true")
+    p_doctor = sub.add_parser("doctor", help="read-only check of marker/scripts/doc skeleton")
+    p_doctor.add_argument("--dir", default=".")
+    p_doctor.add_argument("--json", action="store_true")
     args = ap.parse_args()
     if args.self_test:
-        from test_init import main as run_self_tests
+        from test_playbook import main as run_self_tests
         return run_self_tests()
-    if not (args.new or args.adopt or args.upgrade):
-        ap.error("one of --new / --adopt / --upgrade is required")
+    if not args.command:
+        ap.error("command is required: adopt | upgrade | doctor")
 
     root = Path(args.dir).expanduser().resolve()
-    profiles = [p.strip() for p in args.profiles.split(",") if p.strip()] \
-        if args.profiles else None
-
-    if args.new:
-        if root.exists() and (not root.is_dir() or any(root.iterdir())):
-            print(f"FAIL: not empty: {root}; use --adopt for an existing project",
-                  file=sys.stderr)
-            return 1
-        root.mkdir(parents=True, exist_ok=True)
-        if (root / ".engineering-playbook.json").exists():
-            print("FAIL: already adopted; use --upgrade", file=sys.stderr)
-            return 1
-        profiles = profiles or (["cpp"] if not (root / "src").is_dir()
-                               else detect_profiles(root))
-        ensure_docs(root)
-        copy_scripts(root)
-        marker = write_marker(root, args.name, profiles)
-        write_agents(root)
-        maybe_hooks(root, args.with_hooks)
-    elif args.adopt:
+    if args.command == "adopt":
         if not root.is_dir():
             print(f"FAIL: not a directory: {root}", file=sys.stderr)
             return 1
         if (root / ".engineering-playbook.json").exists():
-            print("FAIL: already adopted; use --upgrade", file=sys.stderr)
+            print("FAIL: already adopted; use upgrade", file=sys.stderr)
             return 1
-        profiles = profiles or detect_profiles(root)
+        profiles = [p.strip() for p in args.profiles.split(",") if p.strip()] \
+            if args.profiles else detect_profiles(root)
         ensure_docs(root)
         copy_scripts(root)
         marker = write_marker(root, args.name, profiles)
         write_agents(root)
         maybe_hooks(root, args.with_hooks)
-    else:  # upgrade
+        result = {"ok": True, "command": "adopt", "dir": str(root),
+                  "marker": str(marker), "profiles": profiles,
+                  "skillVersion": skill_version()}
+    elif args.command == "upgrade":
         marker = root / ".engineering-playbook.json"
         if not marker.is_file():
-            print("FAIL: not adopted; use --new or --adopt", file=sys.stderr)
+            print("FAIL: not adopted; use adopt", file=sys.stderr)
             return 1
         try:
             data = json.loads(marker.read_text(encoding="utf-8"))
@@ -208,17 +236,20 @@ def main():
         marker.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
                           encoding="utf-8")
         copy_scripts(root, overwrite=True)
+        result = {"ok": True, "command": "upgrade", "dir": str(root),
+                  "marker": str(marker), "profiles": data.get("profiles", []),
+                  "skillVersion": skill_version()}
+    else:  # doctor
+        result = doctor(root)
+        result["command"] = "doctor"
 
-    result = {"ok": True, "dir": str(root), "marker": str(marker),
-              "profiles": profiles if not args.upgrade else
-              json.loads(marker.read_text(encoding="utf-8")).get("profiles", []),
-              "skillVersion": skill_version()}
-    if args.json:
+    if getattr(args, "json", False):
         print(json.dumps(result, ensure_ascii=False))
     else:
-        print(f"OK: {root} adopted (profiles={result['profiles']}, "
-              f"skillVersion={result['skillVersion']})")
-    return 0
+        print(("OK: " if result["ok"] else "FAIL: ") + str(root))
+        for f in result.get("findings", []):
+            print(f"  [{f['level']}] {f['field']}: {f['message']}")
+    return 0 if result["ok"] else 1
 
 
 if __name__ == "__main__":
