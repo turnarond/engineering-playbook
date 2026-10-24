@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "capturedAt": "2026-10-23T02:49:06.793095+00:00",
+  "capturedAtNs": 1792723746793094551,
+  "artifacts": [
+    {
+      "path": "/tmp/ep-skill-run4/s2-feature/doc/02-需求分析/changes/version-endpoint.md",
+      "md5": "aec400a4996d2f30b476508ddab7632c",
+      "size": 3318,
+      "mtimeNs": 1792723743601268028,
+      "birthNs": null
+    }
+  ]
+}

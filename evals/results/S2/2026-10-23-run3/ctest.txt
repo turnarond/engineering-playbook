@@ -1,0 +1,10 @@
+Internal ctest changing into directory: /tmp/ep-skill-run3/s2-feature/build
+Test project /tmp/ep-skill-run3/s2-feature/build
+    Start 1: request_handler
+1/2 Test #1: request_handler ..................   Passed    0.01 sec
+    Start 2: startup_log
+2/2 Test #2: startup_log ......................   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   0.02 sec

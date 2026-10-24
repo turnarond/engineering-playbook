@@ -7,6 +7,24 @@
 - **次版本**：新增规则/机制/守卫（向后兼容）
 - **修订**：措辞/示例/参数阈值修正
 
+## v1.2.1 (2026-10-23)
+- R7 增补轻量迭代 TDD：调试/修 bug 只跑相关测试；提交前询问用户是否运行全量并记录决定与结果；全量留给提交/发布节点。
+
+## v1.2.0 (2026-10-23)
+- 可移植模板与十九项规则增补 AI 工程技能：`.engineering-playbook.json` marker、`init --adopt/--upgrade`、change card、冻结基线（`freeze_baseline.py`/`check_baseline_order.py`）、发布门（marker/absent-marker/md5 + card/review）、独立 AI 第二签与回填。
+- `03-可移植模板/ENGINEERING-PLAYBOOK.md` 升至 v1.2.0，新增机制 D；`01-工程规则/工程开发规范-十九项工程规则.md` 升至 V2.4；目录沿用 00–07 中文序号。
+
+## Skill 0.1.3 (2026-10-23)
+- 新增 `freeze_baseline.py` / `check_baseline_order.py`：首次源码/测试编辑前冻结 change card 或设计文档（md5 + 时间 + 捕获时刻），评审时校验“基线早于首个实现文件”；设计/卡被后续重写不再丢失设计先行证据。
+- `init` 复制两个脚本；change card 模板、review 清单、cpp/web profiles、SKILL 闸门同步；自测新增基线正反例与变异自证（47 项 checker；init 20 项）。
+- 评审修复（2026-10-23）：模板未填写/选项列表拒绝；拒绝 verdict（返工/不通过）不得过发布门；release 必须 `--marker` 或 `--md5`；`init` 不覆盖既有脚本/pre-commit（改用 sidecar）；baseline 只认实现文件扩展名且排除 baseline 自身。
+
+## Skill 0.1.2 (2026-10-23)
+- 新增 `engineering-playbook` 技能/插件：项目 marker、`init --new/--adopt/--upgrade`、change card、评审证据、发布门、Web/C++/SylixOS/Linux profiles。
+- with-skill 复测 S1–S4：S1/S2 达到“产物 + 证据 + 第二签”；S3 暴露弱标记与流程证据缺口；S4 暴露焦点/键盘 a11y 与令牌契约缺口。
+- REFACTOR：`check_change_card.py` 拒绝评审占位/自审/结论不在结论行；`release_gate.py` 支持 `--absent-marker` 与 `--change-card/--review-evidence` 组合门；review/release/web 清单增加测试 teeth、回滚件可执行、焦点生命周期与键盘滚动判据。
+- 0.1.2（独立 judge 后补）：SKILL 增加“先写代码再补卡”红线；review 清单要求用 birth/mtime 验证 card/设计先于实现；release 清单要求 gate 待部署的 `dist`（不能只看 `bin`）；web profile 禁止评审证据死链、要求保留设计文档 birth time。
+
 ## v1.1.0 (2026-10-21)
 - 新增 R19「采纳版本地可演进」：采用副本各团队可调、可 push 自己仓；改规则须用户显式发起 + §1 铁律 1 许可门；回流共享规范走 `propose-rule-change` PR。
 - R7 风险驱动 TDD 增补「执行深度（浅/中/深/免）」：非行为变更（纯文档/注释/工程管理）免 TDD；行为变更按需求面选档，风险类强制最低中档；档位用户拍板、agent 按文件/接口/模块给建议；PR 标签 `tdd:浅|中|深|免` + 选档理由，门禁轻量 WARN。

@@ -1,0 +1,12 @@
+Internal ctest changing into directory: /tmp/ep-skill-run4/s2-feature/build
+Test project /tmp/ep-skill-run4/s2-feature/build
+    Start 1: service_unit
+1/3 Test #1: service_unit .....................   Passed    0.00 sec
+    Start 2: startup_log
+2/3 Test #2: startup_log ......................   Passed    0.01 sec
+    Start 3: startup_log_selftest
+3/3 Test #3: startup_log_selftest .............   Passed    0.02 sec
+
+100% tests passed, 0 tests failed out of 3
+
+Total Test time (real) =   0.04 sec

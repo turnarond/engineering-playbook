@@ -1,0 +1,15 @@
+{
+  "name": "device-console-golden-sample",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "工业设备管理页面黄金样例：框架无关的令牌、组件与静态页。",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:structure": "python3 tests/structure_test.py",
+    "test:contrast": "python3 tests/check_contrast.py",
+    "test:browser": "python3 tests/browser_smoke.py",
+    "test:all": "npm test && python3 tests/structure_test.py && python3 tests/check_contrast.py && python3 tests/browser_smoke.py",
+    "serve": "python3 -m http.server 4173"
+  }
+}
