@@ -1,6 +1,6 @@
 # 通用工程规范 Playbook（AI Agent 规则模板）
 
-> **可移植版本**。本文件由某大型工程仓库（AIBAS 边缘框架）沉淀的「十九项工程规则 + 四大机制 + 本地门禁范式」抽取而来，已**去除该仓库专属细节**（协议名、服务名、SDK 名、具体路径），保留跨项目骨架。
+> **可移植版本**。本文件由某大型工程仓库沉淀的「十九项工程规则 + 四大机制 + 本地门禁范式」抽取而来，已**去除该仓库专属细节**（协议名、服务名、SDK 名、具体路径），保留跨项目骨架。
 > 可复制为 `AGENTS.md` / `CLAUDE.md` / `.cursorrules` / `.github/copilot-instructions.md` / `.codebuddy/rules/*.md` 等任意 AI 编码代理的规则文件，再按 **§0.3 占位符速查表** 替换为目标仓库实际值即可直接使用。
 >
 > **版本**：v1.2.1 · 2026-10-23 · 变更见 [CHANGELOG](CHANGELOG.md) · 采用方请 pin 版本、显式升级（不静默跟随）。
@@ -165,7 +165,7 @@
 - 门禁：评审未过不得进下一阶段；小修复至少走实施评审。
 
 ### R18 规范演进回流（单一真源 + 受控版本化）
-- **单一真源**：本规范权威内容在源仓库 `edge-framework` 的 `templates/ENGINEERING-PLAYBOOK.md`；私有仓 `engineering-playbook` 是其发布镜像与协作枢纽。任何修改以源仓库为准，禁止在镜像仓长期分叉。
+- **单一真源**：本规范权威内容在源工程仓库的 `templates/ENGINEERING-PLAYBOOK.md`；私有仓 `engineering-playbook` 是其发布镜像与协作枢纽。任何修改以源仓库为准，禁止在镜像仓长期分叉。
 - **新共识必须回流**：开发过程中（代码评审、设计文档、故障/复盘、新守卫判据、对新场景的取舍）形成的新工程共识 / 约定 / 改进，在形成时即须回流为规范变更——提 `propose-rule-change` 提案（见 `.github/ISSUE_TEMPLATE/`）并合并，禁止只存在于口头、某次 PR 评论或个人记忆。
 - **受控版本化**：变更须更新 `CHANGELOG.md` 并 bump 语义化版本；采用方 pin 版本、显式升级，不静默跟随上游，避免既有项目规则无感知漂移。
 - **同步**：源仓库维护者通过 `scripts/sync_playbook.sh` 把规范推送到镜像仓；其他团队的改进以 PR 合入镜像仓后，由维护者同步回源仓库。
@@ -265,7 +265,7 @@ echo "ALL GREEN"
 ---
 
 ## §5 来源与演进
-- 抽取自某大型工程仓库（AIBAS 边缘框架）的：十九项工程规则（R1–R19）、测试策略优化设计、抗假绿机制设计、抗架构腐朽设计、本地门禁 `check_all.sh` 范式。
+- 抽取自某大型工程仓库的：十九项工程规则（R1–R19）、测试策略优化设计、抗假绿机制设计、抗架构腐朽设计、本地门禁 `check_all.sh` 范式。
 - 本模板为通用化去专属版；原仓库已落地的具体守卫（ABI 接口面、`arch_guard`、坏味道、`ci_canary`）可作为参考实现直接复刻到新仓库。
 - **演进闭环（见 R18/R19）**：新共识 / 约定 / 改进须回流为规范变更——提 `propose-rule-change` 提案 → 合并 → 更新 `CHANGELOG.md` + bump 版本；源仓库 `templates/ENGINEERING-PLAYBOOK.md` 为单一真源，经 `scripts/sync_playbook.sh` 同步到私有仓 `engineering-playbook`；采用方 pin 版本、显式升级。采用方本地副本可按需自由调优并 push 自己仓（R19）。
 - 参数不僵化：阈值 / ring 映射 / 分支寿命等集中在配置（如 `arch_rules.yaml`）按版本评审微调。

@@ -1,1 +1,1 @@
-"""AIBAS DevOps 工具共享库 — aiopslib"""
+"""DevOps 工具共享库 — aiopslib"""

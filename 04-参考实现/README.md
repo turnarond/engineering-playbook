@@ -1,6 +1,6 @@
 # 参考实现：自动化守卫
 
-源自 `edge-framework` `scripts/`，拷到新仓 `scripts/` 后按需适配。均为纯 Python（除标注外不依赖构建 / 服务），符合"门禁 Stage 可证伪"口径。
+源自源工程 `scripts/`，拷到新仓 `scripts/` 后按需适配。均为纯 Python（除标注外不依赖构建 / 服务），符合"门禁 Stage 可证伪"口径。
 
 ## 目录
 | 文件 | 作用 | 运行 |
@@ -13,6 +13,7 @@
 | `aiopslib/tests/` | 判据自证单测（`--self-test` 的底层用例） | `python3 aiopslib/tests/test_arch_guard.py` |
 | `check_driver_skeleton.py` | 驱动侧骨架守卫（drvkit.h 批1，判据 S1–S4） | 依赖 drvkit 规格与存量豁免清单，按仓适配 |
 | `check_sdk_abi.py` + `sdk_abi_rules.py` | 对外 SDK/驱动 ABI 接口面守卫（FAIL/DECLARE/PASS 三档 + 双副本） | 依赖 `scripts/abi_baseline/*.abi.txt`（未随本仓提供，需在新仓建基线） |
+| `sylixos_dbg/` | SylixOS 设备侧调试工具集**源码**（head/tail/grep/ls/du/df/md5/find/wc + Makefile + 自测） | `make`（host）/ `make aarch64`（交叉）→ 见其 README；预编译产物不入库 |
 
 ## 适配要点
 1. **ring 映射**：`arch_rules.yaml` 把目录映射到 Clean Architecture 同心圆；新仓按自己的分层目录名改。

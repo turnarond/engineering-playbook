@@ -14,7 +14,7 @@ def _find_root() -> Path:
 
 
 class AiopDB:
-    """AIBAS 业务数据库只读访问"""
+    """业务数据库只读访问"""
 
     def __init__(self, db_path: str = None):
         if db_path is None:

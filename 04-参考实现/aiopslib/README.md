@@ -1,6 +1,6 @@
 # 参考实现：自动化守卫
 
-源自 `edge-framework` `scripts/`，拷到新仓 `scripts/` 后按需适配。均为纯 Python（除标注外不依赖构建 / 服务），符合"门禁 Stage 可证伪"口径。
+源自源工程 `scripts/`，拷到新仓 `scripts/` 后按需适配。均为纯 Python（除标注外不依赖构建 / 服务），符合"门禁 Stage 可证伪"口径。
 
 ## 目录
 | 文件 | 作用 | 运行 |
