@@ -3,7 +3,7 @@
 > **可移植版本**。本文件由某大型工程仓库沉淀的「十九项工程规则 + 四大机制 + 本地门禁范式」抽取而来，已**去除该仓库专属细节**（协议名、服务名、SDK 名、具体路径），保留跨项目骨架。
 > 可复制为 `AGENTS.md` / `CLAUDE.md` / `.cursorrules` / `.github/copilot-instructions.md` / `.codebuddy/rules/*.md` 等任意 AI 编码代理的规则文件，再按 **§0.3 占位符速查表** 替换为目标仓库实际值即可直接使用。
 >
-> **版本**：v1.2.1 · 2026-10-23 · 变更见 [CHANGELOG](CHANGELOG.md) · 采用方请 pin 版本、显式升级（不静默跟随）。
+> **版本**：v1.3.0 · 2026-10-24 · 变更见 [CHANGELOG](CHANGELOG.md) · 采用方请 pin 版本、显式升级（不静默跟随）。
 
 ---
 
@@ -61,7 +61,7 @@
 ### R1 Git 提交纪律与工程结构洁净度
 - **提交/推送授权**：禁止直接 commit/push，须展示 diff 并获许可；敏感文件禁入。
 - **commit 精简**：一个逻辑变更一 commit，消息遵循约定格式，关联 Issue；无关改动拆独立 commit。
-- **采用 marker**：采用工程的根目录写 `<PROJECT_MARKER>`（`name`/`skillVersion`/`scriptsVersion`/`profiles`/`adoptedAt`）；AI 工程技能只在 marker 存在时强制流程；`init --adopt` 接入、`--upgrade` 升级，禁止静默降级。
+- **采用 marker**：采用工程的根目录写 `<PROJECT_MARKER>`（`name`/`skillVersion`/`scriptsVersion`/`profiles`/`adoptedAt`）；AI 工程技能只在 marker 存在时强制流程；在**已有工程**运行 `playbook.py adopt` 接入、`playbook.py upgrade` 升级、`playbook.py doctor` 只读体检；禁止静默降级。
 - **工程结构洁净**：禁止 AI/编辑器/插件中间目录（`.claude/` `.cursor/` `.codebuddy/` `.omc/` `.aider/` 等）入仓；禁止仓库根散落 AI 专用说明文件（统一走 `<AGENTS>`）；SDD/设计产物须落入 `<DOC_DIR>` 规范目录，不另建并列结构；临时产物不入主干。
 
 ### R2 中文交流与中文文档（可配置）
@@ -200,7 +200,7 @@
 - **坏味道门禁**：圈复杂度 / 函数行数 / 文件行数 / 重复代码阈值（固化配置，可校准）；超硬阈值 = FAIL；排除生成/同步/vendored 代码；接近告警阈的代码在评审单留痕作为重构候选。
 
 ### 机制 D：AI 工程技能闸门（marker + init + 证据链）
-- **分发**：Claude Code plugin `engineering-playbook` + 工程 marker；技能 `init --new/--adopt/--upgrade` 复制检查器到 `scripts/`，不引入运行时框架。
+- **分发**：Claude Code plugin `engineering-playbook` + 工程 marker；技能 `playbook.py adopt/upgrade/doctor` 只安装治理文件到**已有工程**，不创建工程/应用代码/构建文件，不引入运行时框架。
 - **闸门**：`check_change_card.py`（槽位/测试证据/评审/结论）、`check_review_evidence.py`（第二签）、`release_gate.py`（marker/absent-marker/md5 + card/review）、`freeze_baseline.py`/`check_baseline_order.py`（卡/设计先于实现）。
 - **轻量**：检查器 stdlib-only、`--json`、`--self-test`；pre-commit 可选且只跑自测，不阻塞 WIP；完整证据在版本/发布门执行。
 

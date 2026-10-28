@@ -7,6 +7,12 @@
 - **次版本**：新增规则/机制/守卫（向后兼容）
 - **修订**：措辞/示例/参数阈值修正
 
+## Skill 0.2.0 (2026-10-24)
+- **BREAKING**：移除 `init_project.py --new` 工程生成；`init_project.py` 更名为 `playbook.py`，子命令 `adopt` / `upgrade` / `doctor`。
+- `adopt` 只对**已有工程**安装 marker、checkers、`doc/` 骨架与 `AGENTS.md`（仅不存在时），不创建 `src/`、`web/`、构建文件或应用框架；`doctor` 只读体检；`upgrade` 更新脚本/marker。
+- 自检改名 `test_playbook.py`，覆盖不创建应用代码、worktree/subdir hook、doctor/adopt/upgrade。
+- 可移植模板 v1.3.0、十九项规则 V2.6；SKILL/README 同步“用户自行建工程，Skill 只指导/可选 adopt”。
+
 ## v1.3.0 (2026-10-28)
 - **去品牌化**：移除源工程品牌名与仓库标识，文档/脚本/模板统一以"源工程仓库"泛称；`AGENTS-示例-edge-framework.md` → `AGENTS-示例.md`。
 - **新增 `05-SylixOS应用开发套件/`**：SylixOS 应用开发套件 v1.4（00–09 主题手册 + optional 卷 + samples + 交付清单），供 SylixOS 工程接入参考。
