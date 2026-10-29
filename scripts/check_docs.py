@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""文档一致性守卫（规范仓库自身工程化）——规则 3「文档不允许腐败」的自动化面。
+
+校验项：
+  1. 规则文档版本行（`**文档版本**: Vx.y`）存在且格式正确；
+  2. 可移植模板版本（`> **版本**：vX.Y.Z`）存在，且等于 CHANGELOG 顶部第一个 `v` 版本条目；
+  3. 模板正文中出现的每个 <UPPER_SNAKE> 占位符都在 §0.3 速查表登记；
+  4. 规则编号从 1 连续（`## 规则 N.`）；
+  5. 模板规则编号从 1 连续（`### RN `），且数量与规则文档一致；
+  6. 规则/模板正文中引用的规则编号不超过最大编号（防悬空引用）。
+
+用法：
+  python3 scripts/check_docs.py [--root <repo>] [--json]
+退出码：0 = 全部通过；1 = 有失败项（FAIL）；2 = 用法/环境错误。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+
+DEFAULT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+RULES_DOC = "01-工程规则/工程开发规范-十九项工程规则.md"
+TEMPLATE = "03-可移植模板/ENGINEERING-PLAYBOOK.md"
+CHANGELOG = "CHANGELOG.md"
+
+RE_RULE_VERSION = re.compile(r"^\*\*文档版本\*\*:\s*V(\d+\.\d+)\s*$", re.M)
+RE_TEMPLATE_VERSION = re.compile(r"^> \*\*版本\*\*：v(\d+\.\d+\.\d+)", re.M)
+RE_CHANGELOG_V = re.compile(r"^## v(\d+\.\d+\.\d+)", re.M)
+RE_RULE_HEAD = re.compile(r"^## 规则 (\d+)\.", re.M)
+RE_TEMPLATE_RULE = re.compile(r"^### R(\d+) ", re.M)
+RE_PLACEHOLDER = re.compile(r"<([A-Z][A-Z0-9_]{2,})>")
+RE_PLACEHOLDER_ROW = re.compile(r"^\|\s*`?<([A-Z][A-Z0-9_]{2,})>`?\s*\|", re.M)
+RE_RULE_REF = re.compile(r"(?:规则|R)\s*(\d+)")
+
+
+def _read(path: str) -> str:
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def _check_sequence(name: str, nums: list[int], fails: list[str]) -> None:
+    if not nums:
+        fails.append(f"{name}: 未找到任何规则编号")
+        return
+    expect = list(range(1, len(nums) + 1))
+    if nums != expect:
+        fails.append(f"{name}: 规则编号不连续 {nums[:8]}...（期望 1..{len(nums)}）")
+
+
+def run(root: str) -> tuple[list[str], list[str]]:
+    """返回 (fails, oks)。"""
+    fails: list[str] = []
+    oks: list[str] = []
+
+    rules_path = os.path.join(root, RULES_DOC)
+    tpl_path = os.path.join(root, TEMPLATE)
+    log_path = os.path.join(root, CHANGELOG)
+    for p in (rules_path, tpl_path, log_path):
+        if not os.path.isfile(p):
+            fails.append(f"缺文件: {os.path.relpath(p, root)}")
+    if fails:
+        return fails, oks
+
+    rules_text = _read(rules_path)
+    tpl_text = _read(tpl_path)
+    log_text = _read(log_path)
+
+    # 1. 规则文档版本行
+    mv = RE_RULE_VERSION.search(rules_text)
+    if not mv:
+        fails.append(f"{RULES_DOC}: 未找到 `**文档版本**: Vx.y` 行")
+    else:
+        oks.append(f"规则文档版本 V{mv.group(1)}")
+
+    # 2. 模板版本 + CHANGELOG 一致性
+    mt = RE_TEMPLATE_VERSION.search(tpl_text)
+    if not mt:
+        fails.append(f"{TEMPLATE}: 未找到 `> **版本**：vX.Y.Z` 行")
+    else:
+        tpl_ver = mt.group(1)
+        oks.append(f"模板版本 v{tpl_ver}")
+        first_v = RE_CHANGELOG_V.search(log_text)
+        if not first_v:
+            fails.append(f"{CHANGELOG}: 未找到 `## vX.Y.Z` 版本条目")
+        elif first_v.group(1) != tpl_ver:
+            fails.append(
+                f"版本不一致: 模板 v{tpl_ver} != CHANGELOG 顶部 v{first_v.group(1)}"
+            )
+        else:
+            oks.append(f"模板版本与 CHANGELOG 顶部一致（v{tpl_ver}）")
+
+    # 3. 占位符登记
+    declared = set(RE_PLACEHOLDER_ROW.findall(tpl_text))
+    used = set(RE_PLACEHOLDER.findall(tpl_text))
+    unregistered = sorted(used - declared)
+    if unregistered:
+        fails.append(f"模板占位符未在 §0.3 登记: {', '.join(unregistered)}")
+    else:
+        oks.append(f"占位符全部登记（{len(used)} 个）")
+
+    # 4. 规则文档编号连续
+    rule_nums = [int(x) for x in RE_RULE_HEAD.findall(rules_text)]
+    _check_sequence(RULES_DOC, rule_nums, fails)
+    if rule_nums:
+        oks.append(f"规则文档编号连续（1..{len(rule_nums)}）")
+
+    # 5. 模板规则编号连续且数量一致
+    tpl_nums = [int(x) for x in RE_TEMPLATE_RULE.findall(tpl_text)]
+    _check_sequence(TEMPLATE, tpl_nums, fails)
+    if tpl_nums:
+        if len(tpl_nums) != len(rule_nums):
+            fails.append(
+                f"规则数量不一致: 文档 {len(rule_nums)} 条 vs 模板 {len(tpl_nums)} 条"
+            )
+        else:
+            oks.append(f"模板规则数量一致（{len(tpl_nums)} 条）")
+
+    # 6. 引用不悬空（正文引用的规则编号 <= 最大编号）
+    max_n = max(rule_nums) if rule_nums else 0
+    for name, text in ((RULES_DOC, rules_text), (TEMPLATE, tpl_text)):
+        bad = sorted({int(n) for n in RE_RULE_REF.findall(text) if int(n) > max_n})
+        if bad:
+            fails.append(f"{name}: 引用了不存在的规则编号 {bad}（最大 {max_n}）")
+    if max_n:
+        oks.append(f"规则引用无悬空（最大编号 {max_n}）")
+
+    return fails, oks
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="文档一致性守卫（版本/占位符/规则引用）")
+    ap.add_argument("--root", default=DEFAULT_ROOT, help="仓库根目录")
+    ap.add_argument("--json", action="store_true", help="JSON 输出")
+    args = ap.parse_args()
+
+    fails, oks = run(args.root)
+    if args.json:
+        print(json.dumps({"ok": not fails, "fails": fails, "oks": oks}, ensure_ascii=False))
+    else:
+        for line in oks:
+            print(f"✅ {line}")
+        for line in fails:
+            print(f"❌ {line}")
+        print("check_docs: " + ("ALL PASS" if not fails else f"{len(fails)} FAIL"))
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

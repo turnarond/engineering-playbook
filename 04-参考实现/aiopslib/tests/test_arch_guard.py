@@ -96,11 +96,23 @@ def test_analyze_cpp_compliant_clean():
 
 
 def test_analyze_python_no_false_cycle():
-    """当前 aiopslib 应无内部循环依赖（端到端, 不依赖第三方）。"""
+    """当前 aiopslib 应无内部循环依赖（端到端, 不依赖第三方）。
+
+    路径自适应（playbook 仓库布局）：aiopslib 在 04-参考实现/aiopslib，而
+    arch_rules.yaml 的 python.root 指 scripts/aiopslib（源工程布局）。
+    这里按实际存在的候选目录择一，不依赖单一布局。
+    """
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
     rules = arch_guard.load_rules(arch_guard.DEFAULT_RULES)
-    res = arch_guard.analyze_python(repo, rules)
-    assert res["violations"] == [], "aiopslib 不应有循环依赖: " + str(res["violations"])
+    for parent, root in (("04-参考实现", "aiopslib"), ("scripts", "aiopslib")):
+        cand = os.path.join(repo, parent)
+        if os.path.isdir(os.path.join(cand, root)):
+            local = dict(rules)
+            local["python"] = dict(rules.get("python", {}), root=root)
+            res = arch_guard.analyze_python(cand, local)
+            assert res["violations"] == [], "aiopslib 不应有循环依赖: " + str(res["violations"])
+            return
+    raise AssertionError(f"未找到 aiopslib 目录（repo={repo}）")
 
 
 if __name__ == "__main__":

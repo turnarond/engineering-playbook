@@ -1,0 +1,10 @@
+# 规则与机制变更须经维护者评审（对应 CONTRIBUTING §5 / 规则 18 许可门）
+# 规则：代码所有者 = 修改该路径必须获得其批准。
+
+*                       @turnarond
+
+01-工程规则/            @turnarond
+02-机制设计/            @turnarond
+03-可移植模板/          @turnarond
+04-参考实现/            @turnarond
+skills/                 @turnarond

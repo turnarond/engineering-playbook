@@ -1,0 +1,22 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  self-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖（pyyaml / pytest）
+        run: pip install pyyaml pytest
+
+      - name: 仓库自检（测试 + 守卫自检 + 文档一致性）
+        run: make all
