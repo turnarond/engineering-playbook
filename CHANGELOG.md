@@ -7,6 +7,26 @@
 - **次版本**：新增规则/机制/守卫（向后兼容）
 - **修订**：措辞/示例/参数阈值修正
 
+## v1.5.0 (2026-10-29)
+- **新增规则 20「安全基线」**（规则文档 V2.8）：20.1 密钥与凭据硬红线（入库即红旗、
+  历史泄漏=已泄漏需轮换、日志脱敏）、20.2 依赖治理（锁版本/最小化/许可证清单/升级策略/
+  二进制不入库/供应链源固定）、20.3 SAST 与 SCA 门禁（高危=STOP 或风险登记）、
+  20.4 产物与供应链校验（SHA256/签名、构建可复现）、20.5 最小权限与默认拒绝、
+  20.6 安全事件响应（与 `SECURITY.md` 联动）；模板 R20 同步。
+- **仓库工程化补齐（自证）**：
+  - CI：`.github/workflows/ci.yml`（push/PR 跑 `make all`）；
+  - 统一入口：`Makefile`（`test` / `guards` / `docs-check` / `all`）；
+  - 文档一致性守卫：`scripts/check_docs.py`（规则版本/模板版本/CHANGELOG 三处一致、
+    占位符登记、规则编号连续、引用不悬空）；
+  - 测试补齐：`04-参考实现/aiopslib/tests/test_check_code_smells.py`（6 项单测，
+    pytest 兼容 + `__main__` 入口）；`test_arch_guard.py` 路径自适应修复（playbook 布局下
+    曾把 `scripts/aiopslib` 当扫描目录而误报）；
+  - 治理文件：`CONTRIBUTING.md`（贡献流程/版本规则/评审要求）、`.github/CODEOWNERS`、
+    `SECURITY.md`、`LICENSE`（内部专有）。
+- **采纳方落地支撑**：`03-可移植模板/ci-templates/`（GitHub Actions / GitLab CI 模板，
+  守卫 Stage 0.22–0.24 接入）、`scripts/metrics_report.py`（度量报告生成 + JSON 快照
+  趋势对比，规则 13.5 常态化工具）、`UPGRADE.md`（版本升级迁移指南）。
+
 ## v1.4.0 (2026-10-29)
 - **规则 8 充实为可评审判据清单**（`01-工程规则/工程开发规范-十九项工程规则.md` V2.7）：
   按《代码整洁之道》（Clean Code）全书框架重写为 12 小节——命名（8.1）、函数（8.2）、
