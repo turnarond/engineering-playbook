@@ -7,10 +7,13 @@ import sys
 
 # Stage 0.18 要求: 本文件是入口脚本(直接 python3 运行/被 pytest 收集), 有输出动作
 # 必须显式重配 stdout/stderr 为 UTF-8, 否则 Windows GBK 控制台抛 UnicodeEncodeError 崩成假红。
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+# pytest 收集期会用自己的 capture 替换 stdout/stderr——对其 reconfigure 会触发
+# "I/O operation on closed file"（CI 曾因此失败）；仅在非 pytest 环境重配。
+if "pytest" not in sys.modules:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import branch_hygiene  # noqa: E402

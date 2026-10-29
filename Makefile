@@ -16,14 +16,12 @@ all: test guards docs-check
 test:
 	$(PYTHON) skills/engineering-playbook/scripts/test_playbook.py
 	$(PYTHON) skills/engineering-playbook/scripts/test_checkers.py
-	@if $(PYTHON) -c "import pytest" 2>/dev/null; then \
-		$(PYTHON) -m pytest 04-参考实现/aiopslib/tests -q; \
-	else \
-		echo "[test] pytest 不可用，回退直接运行（__main__ 入口）"; \
-		$(PYTHON) 04-参考实现/aiopslib/tests/test_arch_guard.py && \
-		$(PYTHON) 04-参考实现/aiopslib/tests/test_branch_hygiene.py && \
-		$(PYTHON) 04-参考实现/aiopslib/tests/test_check_code_smells.py; \
-	fi
+	# aiopslib 测试统一走 __main__ 入口（无需 pytest）：测试文件自带 UTF-8
+	# 重配与逐条断言；pytest 的 capture 与其 reconfigure 冲突（CI 曾失败），
+	# 故不要用 `python -m pytest` 收集（装了 pytest 时可手动 `pytest tests/`）。
+	$(PYTHON) 04-参考实现/aiopslib/tests/test_arch_guard.py
+	$(PYTHON) 04-参考实现/aiopslib/tests/test_branch_hygiene.py
+	$(PYTHON) 04-参考实现/aiopslib/tests/test_check_code_smells.py
 
 guards:
 	$(PYTHON) 04-参考实现/aiopslib/arch_guard.py --self-test

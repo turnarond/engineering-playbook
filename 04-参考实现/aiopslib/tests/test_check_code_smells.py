@@ -8,10 +8,13 @@ import sys
 import tempfile
 import shutil
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+# pytest 收集期会用自己的 capture 替换 stdout/stderr——对其 reconfigure 会
+# 触发 "I/O operation on closed file"（CI 曾因此失败）。仅在非 pytest 环境重配。
+if "pytest" not in sys.modules:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import check_code_smells as cs  # noqa: E402
