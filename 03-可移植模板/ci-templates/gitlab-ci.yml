@@ -1,0 +1,42 @@
+# 采纳方 CI 模板（GitLab CI）——工程规范守卫接入
+#
+# 用法：复制到采纳方仓库 .gitlab-ci.yml（或 include 本文件），
+# 替换占位符：<TOOL_LIB> / <ARCH_GUARD> / <GATE_SCRIPT> / <MAIN_BRANCH>。
+# 首次接入建议先"建议级"（不阻断），评审校准阈值后再开 --strict。
+
+stages:
+  - gates
+  - test
+
+variables:
+  PYTHON: python3
+
+architecture-guard:
+  stage: gates
+  image: python:3.11-slim
+  script:
+    - pip install pyyaml
+    - $PYTHON <ARCH_GUARD> --self-test
+    - $PYTHON <ARCH_GUARD>
+
+code-smells:
+  stage: gates
+  image: python:3.11-slim
+  script:
+    - pip install pyyaml
+    - $PYTHON <TOOL_LIB>/check_code_smells.py --self-test
+    - $PYTHON <TOOL_LIB>/check_code_smells.py
+
+branch-hygiene:
+  stage: gates
+  image: python:3.11-slim
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - $PYTHON <TOOL_LIB>/branch_hygiene.py
+
+project-self-check:
+  stage: test
+  image: python:3.11-slim
+  script:
+    - <GATE_SCRIPT>

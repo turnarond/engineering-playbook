@@ -1,0 +1,49 @@
+# 采纳方 CI 模板（GitHub Actions）——工程规范守卫接入
+#
+# 用法：复制到采纳方仓库 .github/workflows/engineering-playbook.yml，
+# 替换下列占位符（与 ENGINEERING-PLAYBOOK.md §0.3 一致）：
+#   <TOOL_LIB>   公共工具库目录（如 scripts/aiopslib）
+#   <ARCH_GUARD> 架构依赖守卫脚本（如 <TOOL_LIB>/arch_guard.py）
+#   <GATE_SCRIPT> 本地门禁入口（如 scripts/check_all.sh；没有则删掉该步）
+#
+# 分级建议：首次接入先让坏味道/分支卫生以"建议"运行（不阻断），
+# 经评审校准阈值后再加 --strict（对齐规则 13 / 防架构腐朽设计 §5.2）。
+
+name: engineering-playbook
+
+on:
+  push:
+    branches: [<MAIN_BRANCH>]
+  pull_request:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # branch_hygiene 需要历史
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖
+        run: pip install pyyaml
+
+      - name: 架构分层守卫（Stage 0.22，ring 反向边/循环依赖 = 硬 FAIL）
+        run: |
+          python3 <ARCH_GUARD> --self-test
+          python3 <ARCH_GUARD>
+
+      - name: 坏味道守卫（Stage 0.23，先建议后 strict）
+        run: |
+          python3 <TOOL_LIB>/check_code_smells.py --self-test
+          python3 <TOOL_LIB>/check_code_smells.py
+
+      - name: 分支卫生（Stage 0.24，仅 PR）
+        if: github.event_name == 'pull_request'
+        run: python3 <TOOL_LIB>/branch_hygiene.py
+
+      - name: 项目自检（测试/构建/门禁）
+        run: <GATE_SCRIPT>
