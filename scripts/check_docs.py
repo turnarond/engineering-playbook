@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """文档一致性守卫（规范仓库自身工程化）——规则 3「文档不允许腐败」的自动化面。
 
-校验项：
-  1. 规则文档版本行（`**文档版本**: Vx.y`）存在且格式正确；
+V2.10 起规则文档拆分为总览 + 四卷，本脚本做**多文件**校验：
+  1. 总览版本行（`**文档版本**: Vx.y`）存在且格式正确；
   2. 可移植模板版本（`> **版本**：vX.Y.Z`）存在，且等于 CHANGELOG 顶部第一个 `v` 版本条目；
   3. 模板正文中出现的每个 <UPPER_SNAKE> 占位符都在 §0.3 速查表登记；
-  4. 规则编号从 1 连续（`## 规则 N.`）；
-  5. 模板规则编号从 1 连续（`### RN `），且数量与规则文档一致；
+  4. **跨卷**规则编号从 1 连续（`## 规则 N.`，分布在 总览/卷*.md）；
+  5. 模板规则编号从 1 连续（`### RN `），且数量与规则总数一致；
   6. 规则/模板正文中引用的规则编号不超过最大编号（防悬空引用）。
 
 用法：
@@ -16,13 +16,16 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
 import re
 import sys
 
 DEFAULT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-RULES_DOC = "01-工程规则/工程开发规范-十九项工程规则.md"
+RULES_DIR = "01-工程规则"
+OVERVIEW = os.path.join(RULES_DIR, "工程开发规范-总览.md")
+VOL_PATTERN = os.path.join(RULES_DIR, "工程开发规范-卷*.md")
 TEMPLATE = "03-可移植模板/ENGINEERING-PLAYBOOK.md"
 CHANGELOG = "CHANGELOG.md"
 
@@ -55,25 +58,30 @@ def run(root: str) -> tuple[list[str], list[str]]:
     fails: list[str] = []
     oks: list[str] = []
 
-    rules_path = os.path.join(root, RULES_DOC)
+    overview_path = os.path.join(root, OVERVIEW)
     tpl_path = os.path.join(root, TEMPLATE)
     log_path = os.path.join(root, CHANGELOG)
-    for p in (rules_path, tpl_path, log_path):
+    vol_paths = sorted(glob.glob(os.path.join(root, VOL_PATTERN)))
+
+    for p in (overview_path, tpl_path, log_path):
         if not os.path.isfile(p):
             fails.append(f"缺文件: {os.path.relpath(p, root)}")
+    if not vol_paths:
+        fails.append(f"缺卷文件: {VOL_PATTERN}")
     if fails:
         return fails, oks
 
-    rules_text = _read(rules_path)
+    overview_text = _read(overview_path)
     tpl_text = _read(tpl_path)
     log_text = _read(log_path)
+    vol_texts = {os.path.relpath(p, root): _read(p) for p in vol_paths}
 
-    # 1. 规则文档版本行
-    mv = RE_RULE_VERSION.search(rules_text)
+    # 1. 总览版本行
+    mv = RE_RULE_VERSION.search(overview_text)
     if not mv:
-        fails.append(f"{RULES_DOC}: 未找到 `**文档版本**: Vx.y` 行")
+        fails.append(f"{OVERVIEW}: 未找到 `**文档版本**: Vx.y` 行")
     else:
-        oks.append(f"规则文档版本 V{mv.group(1)}")
+        oks.append(f"规则总览版本 V{mv.group(1)}")
 
     # 2. 模板版本 + CHANGELOG 一致性
     mt = RE_TEMPLATE_VERSION.search(tpl_text)
@@ -101,11 +109,14 @@ def run(root: str) -> tuple[list[str], list[str]]:
     else:
         oks.append(f"占位符全部登记（{len(used)} 个）")
 
-    # 4. 规则文档编号连续
-    rule_nums = [int(x) for x in RE_RULE_HEAD.findall(rules_text)]
-    _check_sequence(RULES_DOC, rule_nums, fails)
+    # 4. 跨卷规则编号连续（总览 + 各卷；按**数值**排序——卷文件名字面序不等于卷号序）
+    rule_nums: list[int] = [int(x) for x in RE_RULE_HEAD.findall(overview_text)]
+    for rel in vol_texts:
+        rule_nums += [int(x) for x in RE_RULE_HEAD.findall(vol_texts[rel])]
+    rule_nums = sorted(rule_nums)
+    _check_sequence("规则文档（总览+卷）", rule_nums, fails)
     if rule_nums:
-        oks.append(f"规则文档编号连续（1..{len(rule_nums)}）")
+        oks.append(f"规则编号跨卷连续（1..{len(rule_nums)}，共 {len(vol_texts)} 卷）")
 
     # 5. 模板规则编号连续且数量一致
     tpl_nums = [int(x) for x in RE_TEMPLATE_RULE.findall(tpl_text)]
@@ -118,9 +129,11 @@ def run(root: str) -> tuple[list[str], list[str]]:
         else:
             oks.append(f"模板规则数量一致（{len(tpl_nums)} 条）")
 
-    # 6. 引用不悬空（正文引用的规则编号 <= 最大编号）
+    # 6. 引用不悬空（总览+卷+模板里引用的规则编号 <= 最大编号）
     max_n = max(rule_nums) if rule_nums else 0
-    for name, text in ((RULES_DOC, rules_text), (TEMPLATE, tpl_text)):
+    sources = [("总览", overview_text), (TEMPLATE, tpl_text)]
+    sources += [(rel, txt) for rel, txt in vol_texts.items()]
+    for name, text in sources:
         bad = sorted({int(n) for n in RE_RULE_REF.findall(text) if int(n) > max_n})
         if bad:
             fails.append(f"{name}: 引用了不存在的规则编号 {bad}（最大 {max_n}）")
@@ -131,7 +144,7 @@ def run(root: str) -> tuple[list[str], list[str]]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="文档一致性守卫（版本/占位符/规则引用）")
+    ap = argparse.ArgumentParser(description="文档一致性守卫（版本/占位符/规则引用/分卷）")
     ap.add_argument("--root", default=DEFAULT_ROOT, help="仓库根目录")
     ap.add_argument("--json", action="store_true", help="JSON 输出")
     args = ap.parse_args()
