@@ -41,6 +41,7 @@
 | `<LANG>` | 交流/文档语言 | 中文（默认） |
 | `<AGENTS>` | 代理指令统一入口文件 | `AGENTS.md` |
 | `<PROJECT_MARKER>` | 采用标记文件（固定名） | `.engineering-playbook.json` |
+| `<REQUIRED_ENV>` | 环境缺失时把 SKIP 升级为 FAIL 的开关 | `REQUIRED_ENV=1` / `--ci` |
 
 ---
 
@@ -433,7 +434,7 @@ echo "ALL GREEN"
 ---
 
 ## §5 来源与演进
-- 抽取自某大型工程仓库的：二十九项工程规则（R1–R24）、测试策略优化设计、抗假绿机制设计、抗架构腐朽设计、本地门禁 `check_all.sh` 范式。
+- 抽取自某大型工程仓库的：二十九项工程规则（R1–R29）、测试策略优化设计、抗假绿机制设计、抗架构腐朽设计、本地门禁 `check_all.sh` 范式。
 - 本模板为通用化去专属版；原仓库已落地的具体守卫（ABI 接口面、`arch_guard`、坏味道、`ci_canary`）可作为参考实现直接复刻到新仓库。
 - **演进闭环（见 R18/R19）**：新共识 / 约定 / 改进须回流为规范变更——提 `propose-rule-change` 提案 → 合并 → 更新 `CHANGELOG.md` + bump 版本；源仓库 `templates/ENGINEERING-PLAYBOOK.md` 为单一真源，经 `scripts/sync_playbook.sh` 同步到私有仓 `engineering-playbook`；采用方 pin 版本、显式升级。采用方本地副本可按需自由调优并 push 自己仓（R19）。
 - 参数不僵化：阈值 / ring 映射 / 分支寿命等集中在配置（如 `arch_rules.yaml`）按版本评审微调。
