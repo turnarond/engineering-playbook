@@ -7,7 +7,8 @@ V2.10 起规则文档拆分为总览 + 四卷，本脚本做**多文件**校验�
   3. 模板正文中出现的每个 <UPPER_SNAKE> 占位符都在 §0.3 速查表登记；
   4. **跨卷**规则编号从 1 连续（`## 规则 N.`，分布在 总览/卷*.md）；
   5. 模板规则编号从 1 连续（`### RN `），且数量与规则总数一致；
-  6. 规则/模板正文中引用的规则编号不超过最大编号（防悬空引用）。
+  6. 规则/模板正文中引用的规则编号不超过最大编号（防悬空引用）；
+  7. 技能包 `skills/engineering-playbook/references/rules/` 的规则副本与权威正文逐字节一致（防副本漂移）。
 
 用法：
   python3 scripts/check_docs.py [--root <repo>] [--json]
@@ -28,6 +29,7 @@ OVERVIEW = os.path.join(RULES_DIR, "工程开发规范-总览.md")
 VOL_PATTERN = os.path.join(RULES_DIR, "工程开发规范-卷*.md")
 TEMPLATE = "03-可移植模板/ENGINEERING-PLAYBOOK.md"
 CHANGELOG = "CHANGELOG.md"
+SKILL_RULES = os.path.join("skills", "engineering-playbook", "references", "rules")
 
 RE_RULE_VERSION = re.compile(r"^\*\*文档版本\*\*:\s*V(\d+\.\d+)\s*$", re.M)
 RE_TEMPLATE_VERSION = re.compile(r"^> \*\*版本\*\*：v(\d+\.\d+\.\d+)", re.M)
@@ -140,10 +142,33 @@ def run(root: str) -> tuple[list[str], list[str]]:
     if max_n:
         oks.append(f"规则引用无悬空（最大编号 {max_n}）")
 
+    # 7. 技能包规则副本不得漂移（权威正文只应有一份）
+    skill_rules = os.path.join(root, SKILL_RULES)
+    if os.path.isdir(skill_rules):
+        drift: list[str] = []
+        for name in [os.path.basename(p) for p in glob.glob(os.path.join(root, RULES_DIR, "*.md"))]:
+            copy_path = os.path.join(skill_rules, name)
+            if os.path.isfile(copy_path) and _read(os.path.join(root, RULES_DIR, name)) != _read(copy_path):
+                drift.append(name)
+        tpl_copy = os.path.join(skill_rules, os.path.basename(TEMPLATE))
+        if os.path.isfile(tpl_copy) and tpl_text != _read(tpl_copy):
+            drift.append(os.path.basename(TEMPLATE))
+        if drift:
+            fails.append(f"技能包规则副本与权威正文不一致（应同步）: {', '.join(drift)}")
+        else:
+            oks.append("技能包规则副本与权威正文一致")
+
     return fails, oks
 
 
+def _utf8_output() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main() -> int:
+    _utf8_output()
     ap = argparse.ArgumentParser(description="文档一致性守卫（版本/占位符/规则引用/分卷）")
     ap.add_argument("--root", default=DEFAULT_ROOT, help="仓库根目录")
     ap.add_argument("--json", action="store_true", help="JSON 输出")
