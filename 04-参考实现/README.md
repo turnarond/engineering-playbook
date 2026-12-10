@@ -13,7 +13,7 @@
 | `aiopslib/tests/` | 判据自证单测（`--self-test` 的底层用例） | `python3 aiopslib/tests/test_arch_guard.py` |
 | `check_driver_skeleton.py` | 驱动侧骨架守卫（drvkit.h 批1，判据 S1–S4） | 依赖 drvkit 规格与存量豁免清单，按仓适配 |
 | `check_sdk_abi.py` + `sdk_abi_rules.py` | 对外 SDK/驱动 ABI 接口面守卫（FAIL/DECLARE/PASS 三档 + 双副本） | 依赖 `scripts/abi_baseline/*.abi.txt`（未随本仓提供，需在新仓建基线） |
-| `sylixos_dbg/` | SylixOS 设备侧调试工具集**源码**（head/tail/grep/ls/du/df/md5/find/wc + Makefile + 自测） | `make`（host）/ `make aarch64`（交叉）→ 见其 README；预编译产物不入库 |
+| `sylixos_dbg/` | SylixOS 设备侧调试工具集 **0.1.0 源码**（`src/` 9 工具 + Makefile + 93 例自测 + 来源/许可记录） | `make test`（host）/ `make sylixos ARCH=aarch64 SYLIXOS_BASE_PATH=...`（交叉）→ 见其 README；预编译产物不入库 |
 
 ## 适配要点
 1. **ring 映射**：`arch_rules.yaml` 把目录映射到 Clean Architecture 同心圆；新仓按自己的分层目录名改。

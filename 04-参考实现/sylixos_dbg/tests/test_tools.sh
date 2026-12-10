@@ -79,4 +79,73 @@ p=/tmp/t_wcdeep; rm -rf "$p"; mkdir -p "$p"
 while [ ${#p} -lt 280 ]; do p="$p/d"; mkdir "$p"; done
 : > "$p/f"
 assert_eq "wc 超长路径无 NUL 垃圾" "0" "$($B/wc -l "$p/f" | tr -cd '\000' | wc -c)"
+# ── 统一 --help / --version（Task 2 契约）──
+for t in tail head grep ls du df md5 find wc; do
+  assert_eq "$t --help 退出码" "0" "$($B/$t --help >/dev/null 2>&1; echo $?)"
+  assert_eq "$t -h 退出码" "0" "$($B/$t -h >/dev/null 2>&1; echo $?)"
+  assert_eq "$t --version" "sylixos-dbg 0.1.0" "$($B/$t --version)"
+done
+# 用法错误退出 2（与运行时错误退出 1 区分）
+assert_eq "tail 缺文件用法退出码" "2" "$($B/tail >/dev/null 2>&1; echo $?)"
+assert_eq "head 缺文件用法退出码" "2" "$($B/head >/dev/null 2>&1; echo $?)"
+assert_eq "grep 缺参数用法退出码" "2" "$($B/grep >/dev/null 2>&1; echo $?)"
+assert_eq "md5 缺文件用法退出码" "2" "$($B/md5 >/dev/null 2>&1; echo $?)"
+assert_eq "find 缺目录用法退出码" "2" "$($B/find >/dev/null 2>&1; echo $?)"
+assert_eq "wc 缺文件用法退出码" "2" "$($B/wc >/dev/null 2>&1; echo $?)"
+# ── Task 3 边界：grep 超长行、ls -l 时间、find 深路径 ──
+awk 'BEGIN { for (i = 0; i < 10000; i++) printf "x"; print "MATCH" }' > /tmp/t_long.txt
+assert_eq "grep 超长行命中 1 行" "1" "$($B/grep MATCH /tmp/t_long.txt | wc -l)"
+assert_eq "grep 超长行完整输出" "10005" "$($B/grep MATCH /tmp/t_long.txt | awk '{print length($0)}')"
+out=$($B/ls -l /tmp/t_ls/b.log)
+assert_eq "ls -l 含时间字段" "1" "$(echo "$out" | grep -Eq '[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}' && echo 1)"
+p=/tmp/t_fdeeep; rm -rf "$p"; mkdir -p "$p"
+while [ ${#p} -lt 300 ]; do p="$p/d"; mkdir "$p"; done
+: > "$p/target.log"
+assert_eq "find 深路径命中" "1" "$($B/find /tmp/t_fdeeep -name target.log | wc -l)"
+assert_eq "find 深路径完整输出" "1" "$($B/find /tmp/t_fdeeep -name target.log | awk -v p="$p/target.log" '$0 == p {print 1}')"
+# ── 错误信息走 stderr（设计 §5.1）──
+assert_eq "tail 错误走 stderr" "1" "$($B/tail /tmp/t_nope.txt 2>&1 >/dev/null | grep -c 'cannot open')"
+assert_eq "head 错误走 stderr" "1" "$($B/head /tmp/t_nope.txt 2>&1 >/dev/null | grep -c 'cannot open')"
+assert_eq "grep 错误走 stderr" "1" "$($B/grep x /tmp/t_nope_grep 2>&1 >/dev/null | grep -c 'cannot open')"
+assert_eq "ls 错误走 stderr" "1" "$($B/ls /tmp/t_nope_ls 2>&1 >/dev/null | grep -c 'cannot open')"
+assert_eq "df 错误走 stderr" "1" "$($B/df /tmp/t_nope_df 2>&1 >/dev/null | grep -c 'statvfs failed')"
+assert_eq "find 错误走 stderr" "1" "$($B/find /tmp/t_nope_find 2>&1 >/dev/null | grep -c 'cannot open dir')"
+# ── ls/du 长路径（不得静默截断）──
+p=/tmp/t_lslong; rm -rf "$p"; mkdir -p "$p"
+while [ ${#p} -lt 1000 ]; do p="$p/d"; mkdir "$p"; done
+: > "$p/f"
+assert_eq "ls -l 长文件路径完整" "1" "$($B/ls -l "$p/f" | grep -Fc "$p/f")"
+p=/tmp/t_lsdir; rm -rf "$p"; mkdir -p "$p"
+while [ ${#p} -lt 1500 ]; do p="$p/d"; mkdir "$p"; done
+printf 'abc' > "$p/f"
+assert_eq "ls -l 长目录路径可 stat" "3" "$($B/ls -l "$p" | awk '$NF=="f"{print $3}')"
+p=/tmp/t_dulong; rm -rf "$p"; mkdir -p "$p"
+while [ ${#p} -lt 2500 ]; do p="$p/d"; mkdir "$p"; done
+dd if=/dev/zero of="$p/f" bs=1024 count=1 2>/dev/null
+assert_eq "du 长目录路径统计" "1024" "$($B/du "$p")"
+# ── tail -f 轮转（rename + 新建同名文件）──
+rm -f /tmp/t_tailf.log /tmp/t_tailf.old /tmp/t_tailf.out
+printf 'old\n' > /tmp/t_tailf.log
+$B/tail -f /tmp/t_tailf.log > /tmp/t_tailf.out 2>/dev/null &
+pid=$!
+sleep 0.3
+mv /tmp/t_tailf.log /tmp/t_tailf.old
+printf 'new\n' > /tmp/t_tailf.log
+sleep 2.2
+kill "$pid" 2>/dev/null || true
+wait "$pid" 2>/dev/null || true
+assert_eq "tail -f 轮转跟随新文件" "1" "$(grep -c '^new$' /tmp/t_tailf.out)"
+# ── grep 多 '*' 模式不得指数级回溯 ──
+awk 'BEGIN { for (i = 0; i < 2000; i++) printf "a"; print "" }' > /tmp/t_wild.txt
+assert_eq "grep 多星快速返回" "1" "$(timeout 3 $B/grep '*a*a*a*a*b' /tmp/t_wild.txt >/dev/null 2>&1; echo $?)"
+# ── find 无通配为子串（与 grep 同款、兼容旧行为）──
+assert_eq "find 无通配为子串" "2" "$($B/find /tmp/t_find -name log | wc -l)"
+# ── wc 长路径不得截断；文件数不得静默丢弃 ──
+p=/tmp/t_wclong; rm -rf "$p"; mkdir -p "$p"
+while [ ${#p} -lt 280 ]; do p="$p/d"; mkdir "$p"; done
+: > "$p/f"
+assert_eq "wc 超长路径完整" "0 $p/f" "$($B/wc -l "$p/f")"
+d=/tmp/t_wcmany; rm -rf "$d"; mkdir "$d"
+for i in $(seq 1 65); do printf 'x' > "$d/f$i"; done
+assert_eq "wc 65 文件含 total" "66" "$($B/wc -l "$d"/f* | wc -l)"
 echo "== PASS=$PASS FAIL=$FAIL =="; [ $FAIL -eq 0 ]

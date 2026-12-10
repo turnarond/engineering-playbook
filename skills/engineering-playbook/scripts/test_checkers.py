@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """判据自检：change card / review evidence / release gate（先红后绿）。"""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -117,8 +118,11 @@ BAD_REVIEW_REWORK = GOOD_REVIEW.replace(
 
 
 def run(script, args):
+    # 子进程固定 UTF-8，避免父进程按 GBK 解码时偶发 UnicodeDecodeError。
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     return subprocess.run([sys.executable, str(HERE / script), *args],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", env=env)
 
 
 def check(cond, label):

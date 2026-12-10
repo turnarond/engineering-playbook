@@ -1,65 +1,114 @@
+# SylixOS 通用调试工具包 —— host 构建/测试与交叉构建入口（m580cn 适配版 0.1.0）。
+#
+# host:   make test
+# 交叉:   make sylixos ARCH=armv7|aarch64 SYLIXOS_BASE_PATH=<SylixOS Base 根目录>
+#         可选: TOOLCHAIN_PREFIX / CPU_TYPE / DEBUG_LEVEL / LIB_DIR / LIBEXT_DIR / EXTRA_LIBS
+#         ARM64 Base（如 ecs_base_arm64）只有 build/ARM64_GENERIC/Debug ⇒ 传 DEBUG_LEVEL=Debug
+#         产物默认 build_tools_sylixos/（本仓 scripts/pkg_manifest.py 打包路径），
+#         可用 SYLIXOS_OUT=... 覆盖。
 CC ?= gcc
-CFLAGS = -Wall -Wextra -O2
+CFLAGS ?= -Wall -Wextra -O2
+VERSION := $(shell cat VERSION)
+CFLAGS += -DSYLIXOS_DBG_VERSION=\"$(VERSION)\"
 TOOLS = tail head grep ls du df md5 find wc
+SRC = src
 OUT = build_tools
-all: $(TOOLS:%=$(OUT)/%)
-$(OUT)/%: %.c | $(OUT)
-	$(CC) $(CFLAGS) -o $@ $<
-$(OUT):
-	mkdir -p $(OUT)
+DIST = dist
+# 本仓沿用既有打包路径 `build_tools_sylixos/`（scripts/pkg_manifest.py 的单源真值）：
+# 交付包默认是 `dist/<arch>/`；此处保留同名变量覆盖能力，同时默认与 m580cn 对齐。
+SYLIXOS_OUT ?= build_tools_sylixos
 
-# ---- SylixOS 交叉编译（2026-09-08 实测固化，详见 task-6-report.md）----
-# 产物输出 build_tools_sylixos/：与 host 的 build_tools/ 分离——host make 不会
-# 误 exec 交叉 ELF。实测结论：
-#   1) 工具链不自带 SylixOS libc（仅 newlib），-static 无静态库可链、不可用；
-#      SylixOS libc 符号由内核镜像导出、加载时解析——应用按 SylixOS 标准形态
-#      链接 -nostdlib -Wl,-shared -fPIC -shared（与 SylixOS Base 的 ls 命令
-#      及 ecsm_sentineld 一致）。
-#   2) 头文件与库依赖 SylixOS Base 工程（本机实测路径，可用变量覆盖）。
-#   3) armv7/arm64 产物互斥共用 OUT_S：每次交叉构建先清产物目录，防架构切换
-#      脏重建；勿用 -j 并行两个架构目标。
-SYLIXOS_CC_ARM   ?= /opt/acoinfo/realevo-stream/compiler/arm-sylixos-toolchain/bin/arm-sylixos-eabi-gcc
-SYLIXOS_CC_A64   ?= /opt/acoinfo/realevo-stream/compiler/aarch64-sylixos-toolchain/bin/aarch64-sylixos-elf-gcc
-SYLIXOS_BASE_ARM ?= /home/yanchaodong/work/acoinfo/base/base_vplc_armv7
-SYLIXOS_BASE_A64 ?= /home/yanchaodong/work/acoinfo/base/ecs_base_arm64
-OUT_S = build_tools_sylixos
-# armv7 库目录（默认 classic 布局；multi_arch base 以 ?= 覆盖为
-# libsylixos/build/ARM_A7/<Debug|Release> 形态——同 arm64 块先例）
-SYLIXOS_LIBDIR_A7    ?= $(SYLIXOS_BASE_ARM)/libsylixos/Release
-SYLIXOS_LIBEXTDIR_A7 ?= $(SYLIXOS_BASE_ARM)/libcextern/Release
-SYLIXOS_LIBS    = -lcextern -lvpmpdm -lm -lgcc -lfastlock
-SYLIXOS_COMMON  = -Wall -Wextra -O2 -fsigned-char -fno-short-enums -DSYLIXOS
+ARCH ?= armv7
+ifeq ($(ARCH),armv7)
+  ARCH_CFLAGS ?= -mcpu=generic-armv7-a -mno-unaligned-access
+  DEFAULT_TOOLCHAIN_PREFIX := arm-sylixos-eabi-
+  DEFAULT_CPU_TYPE := ARM_A7
+else ifeq ($(ARCH),aarch64)
+  ARCH_CFLAGS ?= -mstrict-align -ffixed-x18
+  DEFAULT_TOOLCHAIN_PREFIX := aarch64-sylixos-elf-
+  DEFAULT_CPU_TYPE := ARM64_GENERIC
+else
+  $(error 不支持的 ARCH=$(ARCH)；可选 armv7|aarch64)
+endif
 
-# 构建可复现（2026-10-08 设计 doc/03-设计/2026-10-08-可复现构建-SOURCE_DATE_EPOCH-设计.md）:
-# 固化 __DATE__/__TIME__ = 提交时刻; 已设不覆盖; 无 git 则保持未设(墙钟语义)。
-SOURCE_DATE_EPOCH ?= $(shell git -C $(CURDIR)/../../.. log -1 --format=%ct 2>/dev/null)
+TOOLCHAIN_PREFIX ?= $(DEFAULT_TOOLCHAIN_PREFIX)
+SYLIXOS_CC ?= $(TOOLCHAIN_PREFIX)gcc
+SYLIXOS_BASE_PATH ?=
+CPU_TYPE ?= $(DEFAULT_CPU_TYPE)
+DEBUG_LEVEL ?= Release
+
+SYLIXOS_CFLAGS = -Wall -Wextra -O2 -fsigned-char -fno-short-enums -DSYLIXOS \
+	-DSYLIXOS_DBG_VERSION=\"$(VERSION)\" \
+	$(ARCH_CFLAGS) -fno-strict-aliasing -fno-omit-frame-pointer
+SYLIXOS_LDFLAGS = -nostdlib -Wl,-shared -fPIC -shared
+EXTRA_LIBS ?=
+SYLIXOS_LIBS = -lcextern -lvpmpdm -lm -lgcc $(EXTRA_LIBS)
+SYLIXOS_INC = -I$(SYLIXOS_BASE_PATH)/libsylixos/SylixOS \
+	-I$(SYLIXOS_BASE_PATH)/libsylixos/SylixOS/include \
+	-I$(SYLIXOS_BASE_PATH)/libsylixos/SylixOS/include/network
+
+# 自动识别 classic（libsylixos/Release）与 multi-arch
+# （libsylixos/build/<CPU_TYPE>/<Debug|Release>）两种 Base 布局。
+ifeq ($(strip $(LIB_DIR)),)
+  ifneq ($(wildcard $(SYLIXOS_BASE_PATH)/libsylixos/build/$(CPU_TYPE)/$(DEBUG_LEVEL)),)
+    LIB_DIR := $(SYLIXOS_BASE_PATH)/libsylixos/build/$(CPU_TYPE)/$(DEBUG_LEVEL)
+    LIBEXT_DIR ?= $(SYLIXOS_BASE_PATH)/libcextern/build/$(CPU_TYPE)/$(DEBUG_LEVEL)
+  else
+    LIB_DIR := $(SYLIXOS_BASE_PATH)/libsylixos/Release
+    LIBEXT_DIR ?= $(SYLIXOS_BASE_PATH)/libcextern/Release
+  endif
+endif
+LIBEXT_DIR ?= $(SYLIXOS_BASE_PATH)/libcextern/Release
+
+DIST_ARCH = $(SYLIXOS_OUT)
+
+# 可复现构建：优先使用仓库提交时间，找不到则保持未设置。
+SOURCE_DATE_EPOCH ?= $(shell git -C $(CURDIR) log -1 --format=%ct 2>/dev/null)
 ifneq ($(SOURCE_DATE_EPOCH),)
 export SOURCE_DATE_EPOCH
 endif
 
-# armv7：generic-armv7-a（FPU disable，flags 同 SylixOS Base Release 构建）
-sylixos-armv7: TARGET_CC := $(SYLIXOS_CC_ARM)
-sylixos-armv7: TARGET_CFLAGS := $(SYLIXOS_COMMON) -mcpu=generic-armv7-a -mno-unaligned-access -fno-strict-aliasing -fno-omit-frame-pointer
-sylixos-armv7: TARGET_INC := -I$(SYLIXOS_BASE_ARM)/libsylixos/SylixOS -I$(SYLIXOS_BASE_ARM)/libsylixos/SylixOS/include -I$(SYLIXOS_BASE_ARM)/libsylixos/SylixOS/include/network
-sylixos-armv7: TARGET_LDFLAGS := -nostdlib -Wl,-shared -fPIC -shared -L$(SYLIXOS_LIBDIR_A7) -L$(SYLIXOS_LIBEXTDIR_A7)
-# arm64：ARM64_GENERIC（Base 多平台构建，Debug 库目录）
-sylixos-arm64: TARGET_CC := $(SYLIXOS_CC_A64)
-sylixos-arm64: TARGET_CFLAGS := $(SYLIXOS_COMMON) -mstrict-align -ffixed-x18 -fno-strict-aliasing -fno-omit-frame-pointer
-sylixos-arm64: TARGET_INC := -I$(SYLIXOS_BASE_A64)/libsylixos/SylixOS -I$(SYLIXOS_BASE_A64)/libsylixos/SylixOS/include -I$(SYLIXOS_BASE_A64)/libsylixos/SylixOS/include/network
-sylixos-arm64: TARGET_LDFLAGS := -nostdlib -Wl,-shared -fPIC -shared -L$(SYLIXOS_BASE_A64)/libsylixos/build/ARM64_GENERIC/Debug -L$(SYLIXOS_BASE_A64)/libcextern/build/ARM64_GENERIC/Debug
+all: $(TOOLS:%=$(OUT)/%)
 
-sylixos: sylixos-armv7   # 默认 armv7（现场生产主架构）
-sylixos-armv7 sylixos-arm64: clean_sylixos $(TOOLS:%=$(OUT_S)/%)
+$(OUT)/%: $(SRC)/%.c $(SRC)/common.h | $(OUT)
+	$(CC) $(CFLAGS) -I$(SRC) -o $@ $<
 
-$(OUT_S)/%: %.c | $(OUT_S)
-	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_INC) $(TARGET_LDFLAGS) $(SYLIXOS_LIBS) -o $@ $<
-$(OUT_S):
-	mkdir -p $(OUT_S)
+$(OUT):
+	mkdir -p $(OUT)
 
-clean_sylixos:
-	rm -rf $(OUT_S)
+test: all
+	bash tests/test_tools.sh
 
-clean: clean_sylixos
-	rm -rf $(OUT)
+check-sylixos:
+	@test -n "$(SYLIXOS_BASE_PATH)" || { \
+		echo "错误: 请设置 SYLIXOS_BASE_PATH=<SylixOS Base 根目录>"; exit 1; }
+	@test -d "$(SYLIXOS_BASE_PATH)" || { \
+		echo "错误: SYLIXOS_BASE_PATH 不存在: $(SYLIXOS_BASE_PATH)"; exit 1; }
+	@command -v "$(SYLIXOS_CC)" >/dev/null 2>&1 || { \
+		echo "错误: 找不到交叉编译器 $(SYLIXOS_CC)"; \
+		echo "     请设置 TOOLCHAIN_PREFIX 或把工具链加入 PATH"; exit 1; }
+	@test -d "$(LIB_DIR)" || { \
+		echo "错误: 库目录不存在: $(LIB_DIR)"; \
+		echo "     请先构建 SylixOS Base，或用 LIB_DIR=... 覆盖"; exit 1; }
+	@test -d "$(LIBEXT_DIR)" || { \
+		echo "错误: libcextern 库目录不存在: $(LIBEXT_DIR)"; \
+		echo "     请用 LIBEXT_DIR=... 覆盖"; exit 1; }
 
-.PHONY: all clean clean_sylixos sylixos sylixos-armv7 sylixos-arm64
+# 本仓默认输出目录两类架构共用（build_tools_sylixos）⇒ 每次交叉构建先清，
+# 防切架构后脏重建（对齐旧 Makefile 的既有语义）。
+clean-sylixos:
+	rm -rf $(SYLIXOS_OUT)
+
+sylixos: check-sylixos clean-sylixos $(TOOLS:%=$(DIST_ARCH)/%)
+
+$(DIST_ARCH)/%: $(SRC)/%.c $(SRC)/common.h | $(DIST_ARCH)
+	$(SYLIXOS_CC) $(SYLIXOS_CFLAGS) $(SYLIXOS_INC) $(SYLIXOS_LDFLAGS) \
+		-L$(LIB_DIR) -L$(LIBEXT_DIR) -o $@ $< $(SYLIXOS_LIBS)
+
+$(DIST_ARCH):
+	mkdir -p $(DIST_ARCH)
+
+clean:
+	rm -rf $(OUT) $(DIST) $(SYLIXOS_OUT)
+
+.PHONY: all test sylixos check-sylixos clean

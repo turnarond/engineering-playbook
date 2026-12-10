@@ -6,6 +6,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "common.h"
+
 static void wr(const char* s, size_t n) {
     while (n > 0) { ssize_t w = write(1, s, n); if (w <= 0) break; s += w; n -= (size_t)w; }
 }
@@ -18,15 +20,17 @@ static void walk(const char* path) {
     DIR* d = opendir(path);
     if (!d) return;
     struct dirent* e;
-    char full[2048];
     while ((e = readdir(d))) {
         if (e->d_name[0] == '.') continue;
-        snprintf(full, sizeof full, "%s/%s", path, e->d_name);
+        char* full = dbg_join_path(path, e->d_name);
+        if (!full) { closedir(d); return; }
         walk(full);
+        free(full);
     }
     closedir(d);
 }
 int main(int argc, char** argv) {
+    if (dbg_common_option(argc, argv, "du", "[path]")) return 0;
     const char* p = argc > 1 ? argv[1] : ".";
     walk(p);
     char out[32];
