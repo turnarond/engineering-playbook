@@ -5,14 +5,17 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
+
+#include "common.h"
 
 static void wr(const char* s, size_t n) {
     while (n > 0) { ssize_t w = write(1, s, n); if (w <= 0) break; s += w; n -= (size_t)w; }
 }
-static void wrstr(const char* s) { wr(s, strlen(s)); }
 
 int main(int argc, char** argv) {
+    if (dbg_common_option(argc, argv, "tail", "[-n N] [-f] <file>")) return 0;
     int n = 10, follow = 0;
     const char* file = NULL;
     for (int i = 1; i < argc; i++) {
@@ -20,10 +23,10 @@ int main(int argc, char** argv) {
         else if (strcmp(argv[i], "-f") == 0) { follow = 1; }
         else if (argv[i][0] != '-' || strcmp(argv[i], "-") == 0) { file = argv[i]; }
     }
-    if (!file) { wrstr("usage: tail [-n N] [-f] <file>\n"); return 1; }
+    if (!file) { dbg_usage("tail", "[-n N] [-f] <file>"); return 2; }
     if (n < 0) n = 0;
     int fd = open(file, O_RDONLY);
-    if (fd < 0) { wrstr("tail: cannot open "); wrstr(file); wrstr("\n"); return 1; }
+    if (fd < 0) { dbg_err("tail: cannot open "); dbg_err(file); dbg_err("\n"); return 1; }
     char* buf = malloc(65536);
     if (!buf) return 1;
     /* 行收集: 从尾部回读，按行边界取末 n 行 */
@@ -59,14 +62,34 @@ int main(int argc, char** argv) {
         while ((r = read(fd, buf, 65536)) > 0) wr(buf, (size_t)r);
     }
     if (!follow) { free(buf); close(fd); return 0; }
-    /* -f: 轮询增量（文件可能被轮转——按名重开容忍 ENOENT）。
-     * buf 在轮询循环内持续使用，随进程退出由内核回收——不在循环后 free。 */
+    /* -f: 轮询增量。按 (st_dev, st_ino) 检测轮转：日志被 rename 后新建时，
+     * 旧 fd 仍指向旧 inode，必须按名重开才能跟上新文件；打开失败则保持
+     * fd=-1 并在下一轮重试（不可用失效 fd 继续 lseek）。
+     * buf 随进程退出由内核回收——不在无限循环后 free。 */
     for (;;) {
+        if (fd < 0) {
+            fd = open(file, O_RDONLY);
+            if (fd < 0) { sleep(1); continue; }
+        } else {
+            struct stat st_fd, st_path;
+            if (fstat(fd, &st_fd) == 0 && stat(file, &st_path) == 0 &&
+                (st_fd.st_dev != st_path.st_dev || st_fd.st_ino != st_path.st_ino)) {
+                close(fd);
+                fd = open(file, O_RDONLY);
+                if (fd < 0) { sleep(1); continue; }
+            }
+        }
         long long cur = lseek(fd, 0, SEEK_CUR);
         long long end = lseek(fd, 0, SEEK_END);
-        if (end < cur) { close(fd); fd = open(file, O_RDONLY); if (fd < 0) { sleep(1); continue; } cur = 0; end = lseek(fd, 0, SEEK_END); }
+        if (cur < 0 || end < 0) {
+            close(fd); fd = -1; sleep(1); continue;
+        }
+        if (end < cur) {                       /* 同 inode 截断：从头读 */
+            if (lseek(fd, 0, SEEK_SET) < 0) { close(fd); fd = -1; sleep(1); continue; }
+            cur = 0;
+        }
         if (end > cur) {
-            if (lseek(fd, cur, SEEK_SET) < 0) break;
+            if (lseek(fd, cur, SEEK_SET) < 0) { close(fd); fd = -1; sleep(1); continue; }
             while ((r = read(fd, buf, 65536)) > 0) wr(buf, (size_t)r);
         }
         sleep(1);

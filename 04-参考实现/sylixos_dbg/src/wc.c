@@ -5,6 +5,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "common.h"
+
 static void wr(const char* s, size_t n) {
     while (n > 0) { ssize_t w = write(1, s, n); if (w <= 0) break; s += w; n -= (size_t)w; }
 }
@@ -34,39 +36,47 @@ static int count_file(const char* path, long* lines, long* words, long* bytes) {
     return r < 0 ? -1 : 0;
 }
 
+static int is_opt(const char* s) {
+    return !strcmp(s, "-l") || !strcmp(s, "-w") || !strcmp(s, "-c");
+}
+
 static void emit(long l, long w, long b, int show_l, int show_w, int show_b, const char* tail) {
-    char out[256]; int o = 0;
-    if (show_l) o += snprintf(out + o, sizeof out - (size_t)o, "%ld ", l);
-    if (show_w) o += snprintf(out + o, sizeof out - (size_t)o, "%ld ", w);
-    if (show_b) o += snprintf(out + o, sizeof out - (size_t)o, "%ld ", b);
-    snprintf(out + o, sizeof out - (size_t)o, "%s\n", tail);
-    /* snprintf 返回“应写长度”，截断时大于实写量——按 NUL 终止的实际内容收口，
-     * 防越界读（2026-10-16 终审：超长路径实测栈垃圾外溢） */
-    wr(out, strlen(out));
+    char out[128]; int o = 0;
+    int n;
+    if (show_l) { n = snprintf(out + o, sizeof out - (size_t)o, "%ld ", l); if (n > 0) o += n; }
+    if (show_w) { n = snprintf(out + o, sizeof out - (size_t)o, "%ld ", w); if (n > 0) o += n; }
+    if (show_b) { n = snprintf(out + o, sizeof out - (size_t)o, "%ld ", b); if (n > 0) o += n; }
+    if (o >= (int)sizeof out) o = (int)sizeof out - 1;
+    if (o > 0) wr(out, (size_t)o);
+    /* 文件名单独写，超长路径不经过固定小缓冲 */
+    wr(tail, strlen(tail));
+    wr("\n", 1);
 }
 
 int main(int argc, char** argv) {
+    if (dbg_common_option(argc, argv, "wc", "[-l] [-c] [-w] <file>...")) return 0;
     int show_l = 0, show_w = 0, show_b = 0, any = 0;
-    const char* files[64]; int nfiles = 0;
+    int nfiles = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-l")) { show_l = any = 1; }
         else if (!strcmp(argv[i], "-w")) { show_w = any = 1; }
         else if (!strcmp(argv[i], "-c")) { show_b = any = 1; }
-        else if (nfiles < 64) files[nfiles++] = argv[i];
+        else nfiles++;
     }
     if (!any) show_l = show_w = show_b = 1;
-    if (nfiles == 0) { wr("usage: wc [-l] [-c] [-w] <file>...\n", 31); return 1; }
+    if (nfiles == 0) { dbg_usage("wc", "[-l] [-c] [-w] <file>..."); return 2; }
     long tl = 0, tw = 0, tb = 0; int rc = 0;
-    for (int i = 0; i < nfiles; i++) {
+    for (int i = 1; i < argc; i++) {
+        if (is_opt(argv[i])) continue;
         long l, w, b;
-        if (count_file(files[i], &l, &w, &b) < 0) {
+        if (count_file(argv[i], &l, &w, &b) < 0) {
             wr_err("wc: cannot open ", 17);
-            wr_err(files[i], strlen(files[i]));
+            wr_err(argv[i], strlen(argv[i]));
             wr_err("\n", 1);
             rc = 1;
             continue;
         }
-        emit(l, w, b, show_l, show_w, show_b, files[i]);
+        emit(l, w, b, show_l, show_w, show_b, argv[i]);
         tl += l; tw += w; tb += b;
     }
     if (nfiles > 1) emit(tl, tw, tb, show_l, show_w, show_b, "total");

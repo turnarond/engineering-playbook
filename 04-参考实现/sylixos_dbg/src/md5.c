@@ -8,6 +8,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "common.h"
+
 typedef struct { uint32_t a, b, c, d; uint64_t len; unsigned char buf[64]; } md5_ctx;
 
 static void wr(const char* s, size_t n) {
@@ -97,7 +99,8 @@ static int md5_file(const char* path, char hex[33]) {
 }
 
 int main(int argc, char** argv) {
-    if (argc < 2) { wr("usage: md5 <file>...\n", 20); return 1; }
+    if (dbg_common_option(argc, argv, "md5", "<file>...")) return 0;
+    if (argc < 2) { dbg_usage("md5", "<file>..."); return 2; }
     int rc = 0;
     for (int i = 1; i < argc; i++) {
         char hex[33];
