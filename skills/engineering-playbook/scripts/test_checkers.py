@@ -370,6 +370,50 @@ def main():
         failed += check(r.returncode != 0 and result_ok(r) is False,
                         "deleted baseline artifact rejected")
 
+    # credential scan (adopter-local script): fail-closed 0/1/2 with a positive
+    # control, a clean control that only mentions legitimate env-var/flag names,
+    # and error paths. Skipped when the adopter does not ship the script.
+    if (HERE / "check_credentials.py").is_file():
+        with tempfile.TemporaryDirectory() as ctd:
+            c = Path(ctd)
+            clean = c / "clean.txt"
+            clean.write_text(
+                "OPLC_DEPLOY_PASSWORD is required\n"
+                "--password is rejected.\n"
+                "password = resolve_password(args)\n"
+                "rg -n -i \"password|secret|token\" \"$SYLIXOS_IDE_DATA_DIR\"\n",
+                encoding="utf-8")
+            r = run("check_credentials.py", [str(clean), "--json"])
+            failed += check(r.returncode == 0 and result_ok(r) is True,
+                            "credential scan passes clean env-var/flag mentions")
+            fake = c / "fake.txt"
+            fake.write_text("password: hunter2\n", encoding="utf-8")
+            r = run("check_credentials.py", [str(fake), "--json"])
+            failed += check(r.returncode == 1 and result_ok(r) is False,
+                            "credential scan fails on planted password (positive control)")
+            loose = c / "loose.json"
+            loose.write_text('{"token": "tok-9"}\n', encoding="utf-8")
+            r = run("check_credentials.py", [str(loose), "--json"])
+            failed += check(r.returncode == 1, "credential scan fails on JSON token")
+            allowed = c / "allowed.txt"
+            allowed.write_text(
+                "password: hunter2  # check-credentials: allow\n", encoding="utf-8")
+            r = run("check_credentials.py", [str(allowed), "--json"])
+            failed += check(r.returncode == 0,
+                            "credential scan honors inline allow marker")
+            r = run("check_credentials.py", [str(c / "missing"), "--json"])
+            failed += check(r.returncode == 2 and result_ok(r) is False,
+                            "credential scan fails closed on missing root")
+            r = run("check_credentials.py", ["--json"])
+            failed += check(r.returncode == 2,
+                            "credential scan fails closed without roots")
+            binary = c / "shipped.dll"
+            binary.write_bytes(b"MZ\x00\x00password: hunter2\x00")
+            r = run("check_credentials.py", [str(binary), "--json"])
+            failed += check(r.returncode == 0, "credential scan skips binary DLL noise")
+    else:
+        print("  SKIP: credential scan self-test (no scripts/check_credentials.py)")
+
     print(f"test_checkers: {'ALL PASS' if failed == 0 else str(failed) + ' FAILED'}")
     return 1 if failed else 0
 
