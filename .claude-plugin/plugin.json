@@ -1,6 +1,6 @@
 {
   "name": "engineering-playbook",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "AI engineering workflow skill: gates, change cards, review evidence, release and deployment verification.",
   "author": {
     "name": "engineering-playbook"

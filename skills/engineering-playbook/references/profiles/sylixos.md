@@ -44,3 +44,22 @@
 - **安装调试工具不遮蔽系统命令**：`sylixos_dbg` 等工具安装到独立目录（如
   `/apps/sylixos_dbg/bin`），不要把同名 `ls`/`grep` 放进 `/bin`；如需加入 `PATH`，
   追加在系统路径之后并记录。
+
+## 板端探针、重启与测试 seam（2026-12-14，012 `.224/.177`）
+
+- **响应后复核实例**：discovery/端口/RPC 有响应后，继续观察同一 PID、端口、supervisor/
+  launcher 与 `openplc.exit`；出现 PID 变化、进程消失或 supervisor restart 即判失败
+  （规则 39）。记录板卡 IP、型号/OS、接口与端口，跨板不互相外推。
+- **多网口组播绑源**：主机有多个 IPv4 接口时必须 `bind` 源地址并设置 `IP_MULTICAST_IF`，
+  记录源 IP；否则包可能从另一网卡发出造成假超时（规则 40）。`13201` 是 UDP，TCP
+  connect 失败不代表 discovery 不可用。
+- **停/启前清理陈旧锁**：停止后残留的 `supervisor.lock`/`openplc.pid`/`supervisor.pause`
+  会让 supervisor 不启动或重启失败；启动前清理并记下旧 PID。旧 `supervisor.lock` 是
+  本机实测问题（首次启动 13200 不上，清理后成功）。
+- **板端 shell 能力**：`ls -l` 不可用，用 `ll`；没有 `&&`/`nohup`/`tail`；FTP 覆盖先
+  `rm` 再 `mv`；命令逐条发送并保存原始响应。
+- **测试 seam 标注**：`activate_program` 等本地激活入口绕过 deploy job 与
+  `apps/.versions.json`；用后必须记录并与生产路径区分，测后恢复原应用并验证 symbols
+  （规则 41）。客户端主动丢包/模拟故障同样标注，不得写成真实网络丢包或旧 IDE 实机。
+- **版本身份**：`version.txt` 可能仍是旧 rc4 元数据；验收身份以被测二进制 md5 为准，
+  并在证据中写明该差异，直到正式发布流程更新元数据。
