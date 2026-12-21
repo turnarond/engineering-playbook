@@ -60,7 +60,7 @@ description: 当开始新产品/项目、新增功能或修复缺陷、准备发
 
 ## 参考文件
 
-- **规则权威（通用版）**：`references/rules/ENGINEERING-PLAYBOOK.md`——四十一条工程规则 + 四大机制 + 门禁范式
+- **规则权威（通用版）**：`references/rules/ENGINEERING-PLAYBOOK.md`——四十二条工程规则 + 四大机制 + 门禁范式
 - **规则详版（分卷）**：`references/rules/工程开发规范-总览.md`（规则索引与版本历史）+ 四卷
   `references/rules/工程开发规范-卷*-*.md`——含"为什么"与完整判据（V2.16：卷一基础纪律 1-7、
   卷二代码与架构 8-9、卷三工程流程 10-19、卷四安全与质量 20-41）
